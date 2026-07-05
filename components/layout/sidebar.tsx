@@ -4,6 +4,7 @@ import {
   Home,
   Users,
   ClipboardList,
+  Gamepad2,
   LogOut,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -14,6 +15,7 @@ const items = [
   { name: "Dashboard", icon: Home },
   { name: "Grupos", icon: Users },
   { name: "Solicitudes", icon: ClipboardList },
+  { name: "Juegos", icon: Gamepad2 },
 ];
 
 interface SidebarProps {

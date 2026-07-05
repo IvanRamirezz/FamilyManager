@@ -33,7 +33,7 @@ Admin dashboard (single page, Spanish UI) for managing Nintendo Online family gr
 
 **Stack:** Next.js 16 + React 19, Tailwind CSS v4 (`@tailwindcss/postcss`), Supabase (client-side only via `@supabase/supabase-js`), shadcn/ui (`base-nova` style), `lucide-react` icons, Manrope font, `tesseract.js` (client-side OCR for screenshot import). Next.js 16 has breaking changes vs prior versions — per `AGENTS.md`, read `node_modules/next/dist/docs/` before adding new Next.js-specific code.
 
-**Installed but unused:** `@anthropic-ai/sdk` and `framer-motion` are in `package.json` but not yet used in any source file.
+**Installed but unused:** `@anthropic-ai/sdk` is in `package.json` but not yet used in any source file. `framer-motion` is used only for the `/tienda` game-card hover animation (`components/tienda/game-card.tsx`).
 
 **Path alias:** `@/` resolves to the project root.
 
@@ -41,17 +41,19 @@ Admin dashboard (single page, Spanish UI) for managing Nintendo Online family gr
 
 | Path | Access | Purpose |
 |------|--------|---------|
-| `/` | Auth-gated | Admin dashboard; holds `View` state (`"Dashboard"` \| `"Grupos"` \| `"Solicitudes"` \| `"Formularios"`), passes `activeView`/`onNavigate` to `<Sidebar>`. No sub-URL routing. |
+| `/` | Auth-gated | Admin dashboard; holds `View` state (`"Dashboard"` \| `"Grupos"` \| `"Solicitudes"` \| `"Juegos"`), passes `activeView`/`onNavigate` to `<Sidebar>`. No sub-URL routing. |
 | `/login` | Public | Supabase email+password login; redirects to `/` on success. The root `app/page.tsx` checks `supabase.auth.getSession()` on mount and redirects to `/login` if unauthenticated. |
-| `/solicitud` | Public | Customer sign-up form; reads field config from `localStorage`. |
+| `/solicitud` | Public | Customer sign-up form; fields are a hardcoded `DEFAULT_FIELDS` array, now shared via `components/solicitud/solicitud-form.tsx`. Kept working standalone for direct links, but the primary entry point is the modal on `/tienda`. |
+| `/tienda` | Public | Digital game-code storefront (own navbar, no admin `Sidebar`). Catalog is read from the `juegos` table; cart is local React state; checkout → payment confirmation → redemption is a real flow backed by Supabase + Telegram (see "Checkout & redemption flow" below), not just a UI mock. |
+| `/tienda/mis-compras` | Public | Lists the buyer's orders (real rows in Supabase `compras`, looked up by a list of ids kept in `localStorage`) with access to each paid game's redemption wizard. No buyer login — "which orders are mine" is purely client-side, only the order data/status itself is real. |
 | `/referidos` | Public | Static referral landing page (Pixelify Sans font, "Quiet Place" branding). No DB access; referral link and stats are client-state only (prototype). |
 
 ### Telegram integration
 
-Two API routes form a bot flow triggered when the public `/solicitud` form is submitted:
+One shared webhook (`app/api/telegram-webhook/route.ts`) fields callback queries for two independent bot flows — register it once as the bot's webhook via Telegram's `setWebhook` API:
 
-- `app/api/notify-telegram/route.ts` — called by the solicitud form; forwards the new request to the Telegram chat (`TELEGRAM_CHAT_ID`) as an HTML message with inline keyboard buttons (copy email, open WhatsApp, "Continuar").
-- `app/api/telegram-webhook/route.ts` — receives Telegram callback queries; handles `show_payment` callback by sending a follow-up message with `TELEGRAM_PAYMENT_NAME`/`TELEGRAM_PAYMENT_NUMBER`. Register this route as the bot webhook via Telegram's `setWebhook` API.
+- **Solicitud flow**: `app/api/notify-telegram/route.ts` is called by the `/solicitud` form; forwards the new request to the Telegram chat (`TELEGRAM_CHAT_ID`) as an HTML message with inline keyboard buttons (copy email, open WhatsApp, "Continuar"). The webhook's `show_payment` callback replies with `TELEGRAM_PAYMENT_NAME`/`TELEGRAM_PAYMENT_NUMBER`.
+- **Checkout flow**: `app/api/notify-telegram-compra/route.ts` is called by `CheckoutModal` right after an order is created in Supabase; sends the order summary with two buttons, `callback_data` of `compra_pagada:<id>` and `compra_rechazada:<id>`. The webhook handles both by calling `confirmarCompra`/`rechazarCompra` from `lib/compras.ts` (real code assignment from `codigos_juego`, then flips `compras.estado`) and replies confirming the action. This is what actually drives the buyer's screen forward — see "Checkout & redemption flow" below.
 
 ### Business logic constants
 
@@ -65,6 +67,28 @@ PROFIT_PER_GROUP   = 390   // MXN per group (220×7 − 1150)
 ### Email variant system (`lib/email-generator.ts`)
 
 Gmail treats `a.b@gmail.com` and `ab@gmail.com` as the same inbox. `normalizeEmail` strips dots and plus-aliases. `generateEmailVariants` inserts a single dot at each position. `findAvailableVariant` returns the first variant not already in `grupos.correo`.
+
+### Currency conversion (`lib/currency.ts`)
+
+`/tienda` prices are stored in MXN and displayed in MXN or USD via a client-side toggle (`TiendaNavbar`'s MXN/USD pill, state lives in `app/tienda/page.tsx`). `MXN_PER_USD` is a hardcoded rate constant — there's no live FX API — update it by hand when the real rate drifts. `formatPrice(mxnAmount, currency)` is the only place that should ever format a price in `/tienda`; it uses `Intl.NumberFormat("es-MX", { style: "currency", currency })`, which is also what disambiguates the two (`$599.00` for MXN vs `USD 32.43`/`US$32.43` for USD, depending on the browser's ICU data).
+
+### Checkout & redemption flow (`lib/compras.ts`)
+
+The carrito → checkout → pago → "mis compras" → asistente de canje flow is **real end-to-end except for the payment gateway itself**: paying is still "transfer money and tell us", but order state genuinely lives in Supabase (`compras` + `items_compra` — see `supabase/migrations/2026-07-06-compras.sql`) and is genuinely driven by a human (the admin) confirming or rejecting in Telegram, not a button the buyer clicks. What's still a stand-in, marked `TODO(real)` in `lib/compras.ts`:
+
+- **No payment gateway.** `CheckoutModal`'s "Ya realicé mi pago" just creates a `pendiente_confirmacion` order and notifies the admin — there's no Stripe/Conekta charge, no real OXXO/transfer reference generation. Payment method details (`DATOS_TRANSFERENCIA`/`DATOS_OXXO`/`DATOS_BBVA` in `checkout-modal.tsx`) are placeholder business info to swap before going live.
+- **Code fallback.** `confirmarCompra()` (called from the Telegram webhook) pulls a real unused row from `codigos_juego` per item and marks it used — but if a game has zero stock left, it silently falls back to `generarCodigoMock()` (a cosmetic string) instead of blocking the confirmation or alerting anyone. Decide what should happen there once inventory pressure is a real concern.
+- **"Región: Japón"** is fixed copy in `purchase-summary-card.tsx` and `game-info-card.tsx`, not a DB field — this business always ships Japan-region accounts, so it isn't parameterized.
+
+**The actual confirm/reject loop:** `CheckoutModal` creates the order (`crearCompra`), fires `POST /api/notify-telegram-compra` with the order summary, and subscribes to that one row via Supabase Realtime (`subscribeToCompra`, requires `compras` to be in the `supabase_realtime` publication). When the admin taps "✅ Pago exitoso" or "❌ Pago erróneo" on the resulting Telegram message, `app/api/telegram-webhook/route.ts` calls `confirmarCompra`/`rechazarCompra`, which updates the row — and the buyer's already-open "pago pendiente" screen (in the checkout modal, or on `/tienda/mis-compras`) reacts instantly and moves itself to the paid or rejected screen. There is no manual "simulate" button anywhere anymore; testing this flow requires the bot's webhook to actually be reachable (see below) and the admin to actually tap a button.
+
+**Buyer identity** is still nonexistent: `getMisCompras()` in `lib/compras.ts` resolves "my orders" from a list of ids kept in `localStorage` (`fm_mis_compra_ids`), then fetches those specific rows from Supabase. The order data is real and shared truth; "which orders show up on this browser" is not.
+
+Prices in checkout are always shown in MXN regardless of the storefront's currency toggle, since none of these payment rails accept USD.
+
+The 6-step redemption wizard (`components/canje/redemption-wizard.tsx`) is dark-glassmorphism themed independently of the rest of `/tienda` (black→muted-wine gradient, violet/lavender + magenta accents, mint reserved for success/complete states like the "Pagado" badge or the final step) and supports an `embedded` prop that drops the outer page background/padding so it can be mounted inside a modal (`redemption-wizard-modal.tsx`, used from both the checkout confirmation screen and `/tienda/mis-compras`) instead of owning a full page. The code is visible everywhere as soon as payment is confirmed (purchase summary card, wizard sidebar, from step 1 on) — canjear is opt-in help, not a gate on seeing the code.
+
+**Setup required for this to work in production:** run `supabase/migrations/2026-07-06-compras.sql`, register `app/api/telegram-webhook/route.ts`'s URL as the bot's webhook, and make sure that URL is publicly reachable (it won't be on `localhost` — Telegram can't call your dev server).
 
 ## Supabase schema
 
@@ -134,18 +158,133 @@ create policy "allow auth all" on solicitudes for all to authenticated using (tr
 
 `estado` values: `pendiente` → `aprobada` | `rechazada`. Approving sets `grupo_id`.
 
+### `juegos`
+
+Schema + seed rows live in `supabase/juegos.sql` (not auto-run — copy into the Supabase SQL Editor). **This table is the single source of truth for catalog content**: to change a game's title, price, category, or cover image, edit rows there — nothing in `components/tienda/` hardcodes a specific game.
+
+```sql
+create table juegos (
+  id uuid default gen_random_uuid() primary key,
+  nombre text not null,
+  categoria text not null,
+  descripcion text,
+  precio numeric not null,
+  precio_original numeric,
+  plataforma text,
+  imagen_url text,
+  color_inicio text,
+  color_fin text,
+  destacado boolean default false,
+  orden integer default 0,
+  created_at timestamptz default now()
+);
+
+alter table juegos enable row level security;
+create policy "Allow all selects" on juegos for select to anon using (true);
+create policy "allow auth all" on juegos for all to authenticated using (true);
+```
+
+Read-only for `anon` (powers the public `/tienda` catalog); writes require an authenticated session — which is exactly what the admin dashboard's "Juegos" view (`components/juegos/`) uses, since it only runs behind the `/` auth guard. `imagen_url` renders as a plain `<img>` when set (see game-card.tsx / hero-banner.tsx); when null, the card falls back to a `color_inicio`/`color_fin` CSS gradient — every seed row ships with `imagen_url` null until real cover art exists. `destacado` picks the hero banner game (falls back to the first row by `orden`); discount % is derived at render time from `precio` vs `precio_original`, never stored. `plataforma` is a fixed dropdown (`PLATAFORMAS` in `components/tienda/types.ts`: "Nintendo Switch" / "Nintendo Switch 2") — was originally a free-text `region` column (e.g. "JP"); renamed via `supabase/migrations/2026-07-05-plataforma-y-codigos.sql`. The catalog card badge colors it per platform (`PLATAFORMA_BADGE_CLASS` in the same file — red for "Nintendo Switch 2", neutral black for everything else) so the two are distinguishable at a glance.
+
+`precio`/`precio_original` are always **MXN** — that's what the admin types into `juego-form-modal.tsx`, and it's the only currency ever written to the DB. USD is a pure display conversion (see `lib/currency.ts`), never stored.
+
+### `codigos_juego`
+
+```sql
+create table codigos_juego (
+  id uuid default gen_random_uuid() primary key,
+  juego_id uuid references juegos(id) on delete cascade,
+  codigo text not null,
+  usado boolean not null default false,
+  created_at timestamptz default now()
+);
+
+alter table codigos_juego enable row level security;
+create policy "allow auth all" on codigos_juego for all to authenticated using (true) with check (true);
+```
+
+Per-game stock of redemption/download codes, managed from the "Códigos de descarga" section inside `components/juegos/juego-form-modal.tsx` (only available once the game has been saved, since it needs a real `juego.id`). Deliberately has **no `anon` policy at all** — unlike `juegos`, these are the actual codes being sold, so only an authenticated admin session can read or write them; a code never leaks into the public `/tienda` catalog fetch. `usado` exists for a future checkout flow to mark a code as assigned to a sale — nothing sets it yet, so every code an admin adds shows as "Disponible" until that flow is built.
+
+### `compras` / `items_compra`
+
+Schema + RLS + Realtime enablement live in `supabase/migrations/2026-07-06-compras.sql` (not auto-run). Backs the `/tienda` checkout flow described above.
+
+```sql
+create table compras (
+  id uuid default gen_random_uuid() primary key,
+  metodo_pago text not null,
+  total numeric not null,
+  estado text not null default 'pendiente_confirmacion', -- pendiente_confirmacion | pagada | rechazada
+  created_at timestamptz default now()
+);
+
+alter table compras enable row level security;
+create policy "allow anon insert" on compras for insert to anon with check (true);
+create policy "allow anon select" on compras for select to anon using (true);
+create policy "allow anon update" on compras for update to anon using (true) with check (true);
+create policy "allow auth all" on compras for all to authenticated using (true);
+
+create table items_compra (
+  id uuid default gen_random_uuid() primary key,
+  compra_id uuid references compras(id) on delete cascade,
+  juego_id uuid references juegos(id),
+  nombre text not null,
+  imagen_url text,
+  color_inicio text,
+  color_fin text,
+  plataforma text,
+  precio numeric not null,
+  qty integer not null default 1,
+  codigo text, -- null until confirmarCompra() assigns one
+  created_at timestamptz default now()
+);
+
+alter table items_compra enable row level security;
+create policy "allow anon insert" on items_compra for insert to anon with check (true);
+create policy "allow anon select" on items_compra for select to anon using (true);
+create policy "allow anon update" on items_compra for update to anon using (true) with check (true);
+create policy "allow auth all" on items_compra for all to authenticated using (true);
+
+alter publication supabase_realtime add table compras;
+```
+
+`anon update` on both tables is intentionally permissive — same "if you know the (unguessable) uuid, you can touch the row" convention as `grupos`/`miembros_grupo`/`solicitudes` elsewhere in this app. There's no service-role key anywhere in this project, so the Telegram webhook updates these rows through the same anon client the browser uses. `items_compra.codigo` starts `null` and is only ever set by `confirmarCompra()` server-side (via the webhook) — never by the buyer's browser directly.
+
+### Storage: `juegos` bucket
+
+Schema + policies live in `supabase/storage-juegos.sql` (not auto-run — copy into the Supabase SQL Editor). Public bucket: `select` open to everyone (so `/tienda` can display the images), `insert`/`update`/`delete` require an authenticated session. Used only by `components/juegos/juego-form-modal.tsx`'s drag-and-drop cover uploader — it uploads to a random `<uuid>.<ext>` path and writes the resulting public URL into `juegos.imagen_url`. This is a separate Supabase primitive from the `juegos` table's RLS policies; both need to exist for uploads to work.
+
 ## Key components
 
-- `app/page.tsx` — root route; auth guard + view state; composes Sidebar + view content
+- `app/page.tsx` — root route; auth guard + view state; composes Sidebar + view content. Dashboard view lays out `StatsCards`, `CreateGroupModal`, `FormLinkCard`, `CodigosCard`, and `ExpiringGroups`.
 - `app/login/page.tsx` — Supabase auth login form
-- `components/layout/sidebar.tsx` — highlights active view, calls `onNavigate` on click
-- `components/dashboard/stats-cards.tsx` — live group count, expiring soon, new this month; derives cuentas and ganancias
+- `components/layout/sidebar.tsx` — nav items are `Dashboard` / `Grupos` / `Solicitudes` / `Juegos`; highlights active view, calls `onNavigate` on click
+- `components/dashboard/stats-cards.tsx` — live group count, expiring soon, new this month; derives cuentas and ganancias using `PRICE_PER_ACCOUNT`/`SUBSCRIPTION_COST`
 - `components/dashboard/create-group-modal.tsx` — auto-generates group name, email variant (auto or manual mode), password; validates duplicates before insert
 - `components/dashboard/groups-table.tsx` — card grid with search/pagination; `EditGroupModal` (edits correo, password, fecha_inicio, miembros); `MembersModal` (shows members from `miembros_grupo`, screenshot OCR import via tesseract.js, add/remove members)
 - `components/dashboard/expiring-groups.tsx` — groups with `fecha_fin` within 30 days
-- `components/dashboard/recent-activity.tsx` — last 5 groups as activity feed
-- `app/solicitud/page.tsx` — public form; inserts into `solicitudes` with `estado = 'pendiente'`. Reads field config from `localStorage` key `fm_form_fields` (same key as `FormulariosView`) with `DEFAULT_FIELDS` fallback. **Same-device caveat:** form customization only applies to visitors on the same browser where the admin edited the form — not server-persisted. Field ids `"1"`–`"4"` map to named DB columns via `DB_COLUMN`; any extra custom fields spill into `comentarios` as concatenated text.
+- `components/dashboard/form-link-card.tsx` — Dashboard card showing/copying the hardcoded public `/solicitud` URL (deployment domain literal in source)
+- `components/dashboard/codigos-card.tsx` — Dashboard card for ad-hoc "Nintendo Online" codes; pure `localStorage` list (key `fm_codigos_online`), no Supabase involvement
+- `components/solicitud/solicitud-form.tsx` — the sign-up form itself (fields, validation, Supabase insert, Telegram notify call). Renders just the header + form cards (or the success card), no outer page chrome, so it drops into both `/solicitud` and the `/tienda` modal unchanged. Fields are a hardcoded `DEFAULT_FIELDS` array (no longer reads from `localStorage`). Field ids `"1"`–`"4"` map to named DB columns via `DB_COLUMN`; extra fields (id `"5"`/`"6"`, conditionally shown) spill into `comentarios` as concatenated text. Phone field has its own country-code prefix selector (`COUNTRY_CODES`, defaults to `+52`).
+- `app/solicitud/page.tsx` — thin wrapper: centers `<SolicitudForm />` in the page's own `<main>`.
 - `components/solicitudes/solicitudes-table.tsx` — admin view; approve (opens modal) or reject pending solicitudes
-- `components/solicitudes/approve-modal.tsx` — select group, preview WhatsApp message with credentials, opens `wa.me` link
-- `components/formularios/formularios-view.tsx` — form field editor with localStorage persistence (`fm_form_fields`)
+- `components/solicitudes/approve-modal.tsx` — select group, preview WhatsApp message with credentials, opens `wa.me` link (hardcodes `52` as the country code prefix)
+- `components/juegos/juegos-table.tsx` — admin "Juegos" view; lists every row in `juegos` ordered by `orden`, with add/edit/delete. This (not any file) is where you manage what shows up in `/tienda`.
+- `components/juegos/juego-form-modal.tsx` — single modal used for both create and edit (`juego` prop is `null` for create); native `<input type="color">` pickers for `color_inicio`/`color_fin`, category and platform are `<select>`s restricted to `CATEGORIAS`/`PLATAFORMAS` from `components/tienda/types.ts`. Cover image is a drag-and-drop zone that uploads to the `juegos` Storage bucket and fills `imagen_url` with the public URL; a small text input below it still accepts a manually pasted URL. Also owns a "Códigos de descarga" sub-section that reads/writes `codigos_juego` directly (own add/delete, independent of the main "Guardar" button, same pattern as `MembersModal` in groups-table.tsx) — disabled with a placeholder message until the game has been saved once.
 - `app/referidos/page.tsx` — public referral landing page; entirely client-side, no DB writes; referral links use a placeholder domain (`misitio.com/ref/…`) and stats are hardcoded/local state
+- `app/tienda/page.tsx` — storefront page; owns all state (fetched `juegos`, active category, search text, cart as `Record<gameId, qty>`, cart-drawer/solicitud-modal open flags, MXN/USD `currency`) and passes it down. Not wired into the admin `View`/`Sidebar` at all.
+- `components/tienda/tienda-navbar.tsx` — logo/name ("NeoCodes"), nav row (only "Tienda" is a real view; "Cómo canjear" is an in-page anchor link; "Nintendo Switch Online" is a plain nav-link, not a CTA button, that opens `SolicitudModal`), search input, MXN/USD currency toggle pill, cart icon with count badge.
+- `components/tienda/hero-banner.tsx` — renders whichever game has `destacado = true` (or the first game if none does); "Comprar código" adds it to the cart with transient button feedback; price via `formatPrice`.
+- `components/tienda/category-filters.tsx` — pills for the hardcoded `CATEGORIAS` list in `components/tienda/types.ts`; filtering itself happens in `app/tienda/page.tsx`.
+- `components/tienda/game-card.tsx` / `game-grid.tsx` — catalog cards; `imagen_url` renders as an `<img>` when present, else a `color_inicio`/`color_fin` gradient; prices via `formatPrice`; discount badge % computed from raw MXN `precio`/`precio_original` (currency-agnostic); "+" button flashes a check icon on add; whole card is a `framer-motion` `motion.div` with a `whileHover` scale + shadow (200ms) that doesn't intercept the "+" click.
+- `components/tienda/cart-drawer.tsx` — right-side slide-over listing cart contents with qty +/-, prices/total via `formatPrice`; thumbnail follows the same `imagen_url` → gradient fallback as `game-card.tsx`; "Ir a pagar" opens `CheckoutModal`. Cart itself is still just page-level React state (lost on refresh) — only the order created *after* checkout persists, via `lib/compras.ts`.
+- `components/tienda/solicitud-modal.tsx` — modal chrome (overlay + close button) around `SolicitudForm`, opened from the storefront navbar.
+- `components/tienda/checkout-modal.tsx` — four internal screens (`"resumen" | "pendiente" | "confirmado" | "rechazada"`) in one modal: order review + payment-method picker → `crearCompra` in Supabase + fire-and-forget `POST /api/notify-telegram-compra` → "pendiente" screen subscribed via `subscribeToCompra` (Realtime) → auto-advances to "confirmado" (paid, real codes) or "rechazada" (WhatsApp support CTA) the instant the admin acts in Telegram.
+- `components/tienda/purchase-summary-card.tsx` — exports `PurchaseSummaryCard` (one paid game: image, plataforma, "Pagado"/"Región: Japón" badges, the real code visible with a copy button, and a secondary "Ver cómo canjear el código (opcional)" button) and `PurchaseSummaryList` (maps it over a `Compra`'s items). Shared between the checkout confirmation screen and `/tienda/mis-compras`.
+- `app/tienda/mis-compras/page.tsx` — `getMisCompras()` resolves the buyer's orders from Supabase on mount; each pending order (`OrderSection`, same file) subscribes to its own Realtime updates so it flips to paid/rejected live if the admin acts while this tab is open; paid orders render via `PurchaseSummaryList`. Minimal own header (logo-less back link), not the full `TiendaNavbar`.
+- `components/canje/redemption-wizard.tsx` — the 6-step canje asistente (see "Checkout & redemption flow" above for theming rules). Local state: `step`, a `completed` map for the per-step "Ya completé este paso" checkboxes, and a simulated download progress for step 5. Step transitions animate via `framer-motion` `AnimatePresence`; the step-6 confetti (`Confetti` in the same file) randomizes its particles inside a `useEffect`, not during render — a `useMemo`/render-time `Math.random()` call trips the `react-hooks/purity` lint rule.
+- `components/canje/redemption-wizard-modal.tsx` — fixed-position overlay (same black→wine gradient as the non-embedded wizard) wrapping `<RedemptionWizard embedded />`; close button is `fixed` to the viewport corner rather than anchored to the content box, specifically so it can't collide with the wizard's own "Paso X de 6 / NN%" header row.
+- `components/canje/game-info-card.tsx` — the persistent sidebar-on-desktop/stacked-on-mobile card (nombre, imagen, "Pagado", "Región: Japón", code visible with a copy button from step 1 on — canjear is opt-in, not a gate on the code). Pure presentational, driven entirely by props from `RedemptionWizard`.
+- `components/canje/faq-accordion.tsx` / `support-card.tsx` — static FAQ content and the support contact card (WhatsApp `wa.me` + `mailto:` links are real, pointing at placeholder contact info in `lib/support.ts`; "Chat en vivo" is an intentionally disabled button since no live-chat provider is wired up).
+
+**Orphaned components (present in the tree, not imported from any route):** `components/dashboard/recent-activity.tsx` and `components/formularios/formularios-view.tsx` (the old localStorage-driven form-field editor, key `fm_form_fields`). Confirm with a repo-wide import search before assuming either is live.

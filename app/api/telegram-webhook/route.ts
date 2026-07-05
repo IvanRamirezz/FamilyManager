@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
+import { confirmarCompra, rechazarCompra } from "@/lib/compras";
+
 const API = `https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}`;
 
 async function tg(method: string, body: object) {
@@ -32,6 +34,32 @@ export async function POST(req: NextRequest) {
             [{ text: "📋 Copiar número", copy_text: { text: number } }],
           ],
         },
+      }),
+    ]);
+  }
+
+  if (typeof cb?.data === "string" && cb.data.startsWith("compra_pagada:")) {
+    const compraId = cb.data.split(":")[1];
+    await confirmarCompra(compraId);
+    await Promise.all([
+      tg("answerCallbackQuery", { callback_query_id: cb.id, text: "Pago confirmado ✅" }),
+      tg("sendMessage", {
+        chat_id: cb.message.chat.id,
+        text: `✅ Orden <code>${compraId}</code> marcada como pagada. Códigos asignados.`,
+        parse_mode: "HTML",
+      }),
+    ]);
+  }
+
+  if (typeof cb?.data === "string" && cb.data.startsWith("compra_rechazada:")) {
+    const compraId = cb.data.split(":")[1];
+    await rechazarCompra(compraId);
+    await Promise.all([
+      tg("answerCallbackQuery", { callback_query_id: cb.id, text: "Marcado como no confirmado" }),
+      tg("sendMessage", {
+        chat_id: cb.message.chat.id,
+        text: `❌ Orden <code>${compraId}</code> marcada como pago no confirmado.`,
+        parse_mode: "HTML",
       }),
     ]);
   }

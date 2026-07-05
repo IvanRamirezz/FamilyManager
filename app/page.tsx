@@ -12,7 +12,8 @@ import { GroupsTable } from "@/components/dashboard/groups-table";
 import { CodigosCard } from "@/components/dashboard/codigos-card";
 import { FormLinkCard } from "@/components/dashboard/form-link-card";
 import { SolicitudesTable } from "@/components/solicitudes/solicitudes-table";
-type View = "Dashboard" | "Grupos" | "Solicitudes";
+import { JuegosTable } from "@/components/juegos/juegos-table";
+type View = "Dashboard" | "Grupos" | "Solicitudes" | "Juegos";
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -112,6 +113,8 @@ export default function DashboardPage() {
             <SolicitudesTable />
           </>
         )}
+
+        {activeView === "Juegos" && <JuegosTable />}
       </section>
     </main>
   );
