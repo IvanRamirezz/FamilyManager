@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { Search, ShoppingCart, UserPlus } from "lucide-react";
 
+import logoImg from "@/app/images/Logo.png";
 import type { Currency } from "@/lib/currency";
 
 interface TiendaNavbarProps {
@@ -32,8 +34,8 @@ export function TiendaNavbar({
     <header className="sticky top-0 z-40 border-b border-white/10 bg-black/60 backdrop-blur-xl">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-4 px-6 py-4 sm:gap-6">
         <div className="flex shrink-0 items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-fuchsia-500 font-bold text-white">
-            N
+          <div className="relative h-9 w-9 overflow-hidden rounded-xl">
+            <Image src={logoImg} alt="NeoCodes" fill sizes="36px" className="object-cover" />
           </div>
           <span className="text-lg font-bold text-white">NeoCodes</span>
         </div>

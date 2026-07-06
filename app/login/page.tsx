@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 
+import logoImg from "@/app/images/Logo.png";
 import { supabase } from "@/lib/supabase";
 
 export default function LoginPage() {
@@ -38,6 +40,9 @@ export default function LoginPage() {
     <main className="min-h-screen bg-[#071E26] text-white flex items-center justify-center p-4">
       <div className="w-full max-w-sm">
         <div className="mb-8 text-center">
+          <div className="relative mx-auto mb-4 h-16 w-16 overflow-hidden rounded-2xl">
+            <Image src={logoImg} alt="Family Manager" fill sizes="64px" className="object-cover" />
+          </div>
           <h1 className="text-3xl font-bold text-[#A8DADC]">
             Family Manager
           </h1>

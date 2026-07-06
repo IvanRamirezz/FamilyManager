@@ -8,7 +8,9 @@ import {
   LogOut,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 
+import logoImg from "@/app/images/Logo.png";
 import { supabase } from "@/lib/supabase";
 
 const items = [
@@ -51,14 +53,19 @@ export function Sidebar({
         flex-col
       "
     >
-      <div className="mb-10">
-        <h2 className="text-2xl font-bold text-[#A8DADC]">
-          Family Manager
-        </h2>
+      <div className="mb-10 flex items-center gap-3">
+        <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-2xl">
+          <Image src={logoImg} alt="Family Manager" fill sizes="44px" className="object-cover" />
+        </div>
+        <div>
+          <h2 className="text-2xl font-bold text-[#A8DADC]">
+            Family Manager
+          </h2>
 
-        <p className="mt-1 text-sm text-white/50">
-          Nintendo Groups
-        </p>
+          <p className="mt-1 text-sm text-white/50">
+            Nintendo Groups
+          </p>
+        </div>
       </div>
 
       <nav className="space-y-2 flex-1">

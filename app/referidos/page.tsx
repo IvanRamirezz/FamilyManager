@@ -6,6 +6,7 @@ import { Pixelify_Sans } from "next/font/google";
 
 const pixelify = Pixelify_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-pixelify" });
 import Image from "next/image";
+import logoImg from "@/app/images/Logo.png";
 import registroImg from "@/app/images/registro.png";
 import headerImg from "@/app/images/Header.png";
 import estrellaImg from "@/app/images/estrella.png";
@@ -110,7 +111,9 @@ export default function ReferidosPage() {
       <nav className="sticky top-0 z-50" style={{ backgroundColor: C.sage }}>
         <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <span className="text-2xl">🌲</span>
+            <div className="relative h-8 w-8 shrink-0 overflow-hidden rounded-lg">
+              <Image src={logoImg} alt="Quiet Place" fill sizes="32px" className="object-cover" />
+            </div>
             <span className="pixel-font font-black text-lg" style={{ color: C.dark }}>Quiet Place</span>
           </div>
           <div className="hidden md:flex items-center gap-8">
@@ -480,7 +483,9 @@ export default function ReferidosPage() {
           <div className="grid md:grid-cols-4 gap-8 mb-8">
             <div>
               <div className="flex items-center gap-2 mb-3">
-                <span className="text-2xl">🌲</span>
+                <div className="relative h-8 w-8 shrink-0 overflow-hidden rounded-lg">
+                  <Image src={logoImg} alt="Quiet Place" fill sizes="32px" className="object-cover" />
+                </div>
                 <span className="font-black text-lg text-white">Quiet Place</span>
               </div>
               <p className="text-xs text-white opacity-50 leading-relaxed">
