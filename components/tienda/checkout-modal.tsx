@@ -19,6 +19,7 @@ import { PurchaseSummaryList } from "@/components/tienda/purchase-summary-card";
 import { RedemptionWizardModal } from "@/components/canje/redemption-wizard-modal";
 import { formatPrice } from "@/lib/currency";
 import { SUPPORT_WHATSAPP } from "@/lib/support";
+import { COUNTRY_CODES } from "@/lib/country-codes";
 import {
   crearCompra,
   getCompra,
@@ -66,6 +67,11 @@ export function CheckoutModal({ items, onClose, onOrderPlaced }: CheckoutModalPr
   const [compra, setCompra] = useState<Compra | null>(null);
   const [placingOrder, setPlacingOrder] = useState(false);
   const [wizardItem, setWizardItem] = useState<ItemCompra | null>(null);
+  const [nombre, setNombre] = useState("");
+  const [telefonoPrefix, setTelefonoPrefix] = useState("+52");
+  const [telefono, setTelefono] = useState("");
+
+  const puedeConfirmar = Boolean(metodo) && nombre.trim() !== "" && telefono.trim() !== "";
 
   const total = items.reduce((sum, i) => sum + i.game.precio * i.qty, 0);
 
@@ -97,8 +103,13 @@ export function CheckoutModal({ items, onClose, onOrderPlaced }: CheckoutModalPr
   // the order, instead of just creating a "pendiente" row and notifying the
   // admin manually over Telegram.
   const handleConfirmarPago = async () => {
-    if (!metodo) return;
+    if (!puedeConfirmar || !metodo) return;
     setPlacingOrder(true);
+
+    const contacto = {
+      nombre: nombre.trim(),
+      telefono: `${telefonoPrefix}${telefono.replace(/\D/g, "")}`,
+    };
 
     const nueva = await crearCompra(
       items.map((i) => ({
@@ -112,7 +123,8 @@ export function CheckoutModal({ items, onClose, onOrderPlaced }: CheckoutModalPr
         qty: i.qty,
       })),
       metodo,
-      total
+      total,
+      contacto
     );
 
     setPlacingOrder(false);
@@ -136,6 +148,8 @@ export function CheckoutModal({ items, onClose, onOrderPlaced }: CheckoutModalPr
         items: nueva.items.map((i) => ({ nombre: i.nombre, qty: i.qty, precio: i.precio })),
         total: nueva.total,
         metodoPago: METODOS.find((m) => m.id === nueva.metodoPago)?.label ?? nueva.metodoPago,
+        contactoNombre: nueva.contactoNombre,
+        contactoTelefono: nueva.contactoTelefono,
       }),
     }).catch(() => {});
   };
@@ -185,6 +199,39 @@ export function CheckoutModal({ items, onClose, onOrderPlaced }: CheckoutModalPr
             <div className="mt-4 flex items-center justify-between border-t border-white/10 pt-4 text-sm">
               <span className="text-white/60">Total</span>
               <span className="text-lg font-semibold">{formatPrice(total, "MXN")}</span>
+            </div>
+
+            <p className="mt-6 mb-3 text-xs font-semibold uppercase tracking-wide text-white/40">
+              Tus datos de contacto
+            </p>
+            <div className="space-y-3">
+              <input
+                value={nombre}
+                onChange={(e) => setNombre(e.target.value)}
+                type="text"
+                placeholder="Tu nombre"
+                className="w-full rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-white/30 outline-none focus:border-white/30"
+              />
+              <div className="flex gap-2">
+                <select
+                  value={telefonoPrefix}
+                  onChange={(e) => setTelefonoPrefix(e.target.value)}
+                  className="w-28 shrink-0 rounded-2xl border border-white/10 bg-white/5 px-3 py-3 text-sm text-white outline-none focus:border-white/30 [color-scheme:dark]"
+                >
+                  {COUNTRY_CODES.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.flag} {c.code}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  value={telefono}
+                  onChange={(e) => setTelefono(e.target.value)}
+                  type="tel"
+                  placeholder="Número de WhatsApp"
+                  className="min-w-0 flex-1 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-white/30 outline-none focus:border-white/30"
+                />
+              </div>
             </div>
 
             <p className="mt-6 mb-3 text-xs font-semibold uppercase tracking-wide text-white/40">
@@ -288,10 +335,10 @@ export function CheckoutModal({ items, onClose, onOrderPlaced }: CheckoutModalPr
 
             <button
               onClick={handleConfirmarPago}
-              disabled={!metodo || placingOrder}
+              disabled={!puedeConfirmar || placingOrder}
               className="mt-4 w-full rounded-2xl bg-gradient-to-r from-violet-500 to-fuchsia-500 py-3.5 text-sm font-semibold transition hover:opacity-90 disabled:opacity-40"
             >
-              {placingOrder ? "Creando tu orden…" : "Ya realicé mi pago"}
+              {placingOrder ? "Creando tu orden…" : "Continuar con la compra"}
             </button>
           </>
         )}
@@ -303,9 +350,8 @@ export function CheckoutModal({ items, onClose, onOrderPlaced }: CheckoutModalPr
             </div>
             <h2 className="mt-5 text-xl font-bold">Pago pendiente de confirmación</h2>
             <p className="mx-auto mt-2 max-w-sm text-sm text-white/60">
-              Recibimos tu aviso de pago por{" "}
-              {METODOS.find((m) => m.id === compra.metodoPago)?.label}. En cuanto lo confirmemos
-              esta pantalla se actualiza sola y podrás ver tu código aquí mismo.
+              Por favor no recargues la página y espera un momento — alguien se pondrá en
+              contacto contigo al número que nos brindaste para continuar con el proceso.
             </p>
             <p className="mt-3 font-mono text-xs text-white/30">Orden #{compra.id.slice(0, 8)}</p>
           </div>

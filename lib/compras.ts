@@ -35,6 +35,8 @@ export type Compra = {
   total: number;
   metodoPago: MetodoPago;
   estado: EstadoCompra;
+  contactoNombre: string;
+  contactoTelefono: string;
   createdAt: string;
 };
 
@@ -74,6 +76,8 @@ type CompraRow = {
   metodo_pago: MetodoPago;
   total: number;
   estado: EstadoCompra;
+  contacto_nombre: string;
+  contacto_telefono: string;
   created_at: string;
   items_compra?: ItemCompraRow[];
 };
@@ -97,6 +101,8 @@ function mapCompraRow(row: CompraRow): Compra {
     total: row.total,
     metodoPago: row.metodo_pago,
     estado: row.estado,
+    contactoNombre: row.contacto_nombre,
+    contactoTelefono: row.contacto_telefono,
     createdAt: row.created_at,
     items: (row.items_compra ?? []).map((i) => ({
       id: i.id,
@@ -118,11 +124,18 @@ function mapCompraRow(row: CompraRow): Compra {
 export async function crearCompra(
   items: ItemCompraInput[],
   metodoPago: MetodoPago,
-  total: number
+  total: number,
+  contacto: { nombre: string; telefono: string }
 ): Promise<Compra | null> {
   const { data: compraRow, error } = await supabase
     .from("compras")
-    .insert({ metodo_pago: metodoPago, total, estado: "pendiente_confirmacion" })
+    .insert({
+      metodo_pago: metodoPago,
+      total,
+      estado: "pendiente_confirmacion",
+      contacto_nombre: contacto.nombre,
+      contacto_telefono: contacto.telefono,
+    })
     .select()
     .single();
 

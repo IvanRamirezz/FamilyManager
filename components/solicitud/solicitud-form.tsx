@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { supabase } from "@/lib/supabase";
+import { COUNTRY_CODES } from "@/lib/country-codes";
 
 // ── Types (must match formularios-view.tsx) ──────
 
@@ -37,28 +38,6 @@ const DEFAULT_FIELDS: Field[] = [
   { id: "4", iconName: "Mail",  label: "Correo electrónico",  titulo: "Escribe tu correo vinculado a tu cuenta Nintendo",                             type: "Correo",             required: true  },
   { id: "5", iconName: "List",  label: "Grupo Familiar",      titulo: "¿Has estado anteriormente en una familia de Nintendo Switch Online?",          type: "Opciones múltiples", required: true,  options: ["Sí", "No"] },
   { id: "6", iconName: "List",  label: "Tiempo en familia",   titulo: "¿Cuánto tiempo tiene que saliste de esa familia?",                             type: "Opciones múltiples", required: false, options: ["Menos de 1 semana", "Más de 1 mes", "Más de 3 meses", "Más de 1 año"] },
-];
-
-const COUNTRY_CODES = [
-  { code: "+52",  flag: "🇲🇽", name: "México" },
-  { code: "+1",   flag: "🇺🇸", name: "EE.UU. / Canadá" },
-  { code: "+57",  flag: "🇨🇴", name: "Colombia" },
-  { code: "+54",  flag: "🇦🇷", name: "Argentina" },
-  { code: "+56",  flag: "🇨🇱", name: "Chile" },
-  { code: "+51",  flag: "🇵🇪", name: "Perú" },
-  { code: "+58",  flag: "🇻🇪", name: "Venezuela" },
-  { code: "+593", flag: "🇪🇨", name: "Ecuador" },
-  { code: "+502", flag: "🇬🇹", name: "Guatemala" },
-  { code: "+503", flag: "🇸🇻", name: "El Salvador" },
-  { code: "+504", flag: "🇭🇳", name: "Honduras" },
-  { code: "+505", flag: "🇳🇮", name: "Nicaragua" },
-  { code: "+506", flag: "🇨🇷", name: "Costa Rica" },
-  { code: "+507", flag: "🇵🇦", name: "Panamá" },
-  { code: "+591", flag: "🇧🇴", name: "Bolivia" },
-  { code: "+595", flag: "🇵🇾", name: "Paraguay" },
-  { code: "+598", flag: "🇺🇾", name: "Uruguay" },
-  { code: "+34",  flag: "🇪🇸", name: "España" },
-  { code: "+55",  flag: "🇧🇷", name: "Brasil" },
 ];
 
 export function SolicitudForm() {

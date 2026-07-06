@@ -8,12 +8,17 @@
 -- which also needs to touch `codigos_juego` (locked to `authenticated`
 -- only, see that table's own migration), instead uses a service-role
 -- client (lib/supabase-admin.ts) that bypasses RLS entirely.
+--
+-- NOTE: if your `compras` table predates `contacto_nombre`/`contacto_telefono`,
+-- run migrations/2026-07-06-compras-contacto.sql instead of re-running this file.
 
 create table compras (
   id uuid default gen_random_uuid() primary key,
   metodo_pago text not null,
   total numeric not null,
   estado text not null default 'pendiente_confirmacion', -- pendiente_confirmacion | pagada | rechazada
+  contacto_nombre text not null default '',
+  contacto_telefono text not null default '',
   created_at timestamptz default now()
 );
 
