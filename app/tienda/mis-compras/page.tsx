@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
-import { ArrowLeft, Clock, XCircle, MessageCircle } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Clock, XCircle, MessageCircle } from "lucide-react";
 
 import {
   getMisCompras,
@@ -11,9 +11,11 @@ import {
   type Compra,
   type ItemCompra,
 } from "@/lib/compras";
+import { TiendaNavbar } from "@/components/tienda/tienda-navbar";
+import { SolicitudModal } from "@/components/tienda/solicitud-modal";
 import { PurchaseSummaryList } from "@/components/tienda/purchase-summary-card";
 import { RedemptionWizardModal } from "@/components/canje/redemption-wizard-modal";
-import { formatPrice } from "@/lib/currency";
+import { formatPrice, type Currency } from "@/lib/currency";
 import { SUPPORT_WHATSAPP } from "@/lib/support";
 
 function OrderSection({
@@ -80,9 +82,13 @@ function OrderSection({
 }
 
 export default function MisComprasPage() {
+  const router = useRouter();
   const [compras, setCompras] = useState<Compra[]>([]);
   const [loading, setLoading] = useState(true);
   const [wizardItem, setWizardItem] = useState<ItemCompra | null>(null);
+  const [search, setSearch] = useState("");
+  const [solicitudOpen, setSolicitudOpen] = useState(false);
+  const [currency, setCurrency] = useState<Currency>("MXN");
 
   useEffect(() => {
     getMisCompras().then((data) => {
@@ -97,17 +103,15 @@ export default function MisComprasPage() {
 
   return (
     <main className="min-h-screen bg-[#07060b] text-white">
-      <header className="border-b border-white/10 px-6 py-5">
-        <div className="mx-auto flex max-w-4xl items-center gap-3">
-          <Link
-            href="/tienda"
-            className="flex items-center gap-1.5 text-sm text-white/60 transition hover:text-white"
-          >
-            <ArrowLeft size={15} />
-            Volver a la tienda
-          </Link>
-        </div>
-      </header>
+      <TiendaNavbar
+        search={search}
+        onSearchChange={setSearch}
+        cartCount={0}
+        onOpenCart={() => router.push("/tienda")}
+        onOpenSolicitud={() => setSolicitudOpen(true)}
+        currency={currency}
+        onCurrencyChange={setCurrency}
+      />
 
       <div className="mx-auto max-w-4xl px-6 py-10">
         <h1 className="text-3xl font-bold">Mis compras</h1>
@@ -141,6 +145,10 @@ export default function MisComprasPage() {
           plataforma={wizardItem.plataforma}
           onClose={() => setWizardItem(null)}
         />
+      )}
+
+      {solicitudOpen && (
+        <SolicitudModal onClose={() => setSolicitudOpen(false)} />
       )}
     </main>
   );

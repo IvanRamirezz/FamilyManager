@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { KeyRound, Download, Gamepad2 } from "lucide-react";
 
 import { supabase } from "@/lib/supabase";
 import { TiendaNavbar } from "@/components/tienda/tienda-navbar";
@@ -126,42 +125,6 @@ export default function TiendaPage() {
         ) : (
           <GameGrid games={filteredGames} addedId={addedId} onAdd={addToCart} currency={currency} />
         )}
-
-        <section
-          id="como-canjear"
-          className="mt-16 scroll-mt-24 rounded-3xl border border-white/10 bg-white/5 p-8"
-        >
-          <h2 className="text-2xl font-bold">Cómo canjear tu código</h2>
-          <div className="mt-6 grid gap-6 sm:grid-cols-3">
-            <div className="flex flex-col items-start gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10">
-                <KeyRound size={18} className="text-violet-300" />
-              </span>
-              <p className="text-sm font-semibold">1. Recibe tu código</p>
-              <p className="text-sm text-white/50">
-                Al confirmar tu compra, te enviamos el código digital al instante.
-              </p>
-            </div>
-            <div className="flex flex-col items-start gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10">
-                <Gamepad2 size={18} className="text-violet-300" />
-              </span>
-              <p className="text-sm font-semibold">2. Ingresa a eShop</p>
-              <p className="text-sm text-white/50">
-                Desde tu consola, entra a Nintendo eShop y selecciona &quot;Canjear código&quot;.
-              </p>
-            </div>
-            <div className="flex flex-col items-start gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10">
-                <Download size={18} className="text-violet-300" />
-              </span>
-              <p className="text-sm font-semibold">3. Descarga y juega</p>
-              <p className="text-sm text-white/50">
-                Escribe el código, confirma y comienza la descarga de tu juego.
-              </p>
-            </div>
-          </div>
-        </section>
       </div>
 
       <CartDrawer

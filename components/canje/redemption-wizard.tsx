@@ -8,7 +8,6 @@ import {
   Globe,
   AlertTriangle,
   ChevronDown,
-  Smartphone,
   Copy,
   Check,
   Download,
@@ -111,14 +110,6 @@ function StepCheckbox({
   );
 }
 
-function Illustration({ icon: Icon }: { icon: typeof Smartphone }) {
-  return (
-    <div className="mx-auto flex h-32 w-32 items-center justify-center rounded-3xl bg-gradient-to-br from-violet-500/20 to-fuchsia-500/20 ring-1 ring-white/10">
-      <Icon size={44} className="text-violet-300" />
-    </div>
-  );
-}
-
 export function RedemptionWizard({
   juegoNombre,
   codigo,
@@ -134,7 +125,6 @@ export function RedemptionWizard({
   const [cuentaJaponesaOpen, setCuentaJaponesaOpen] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  const [descargando, setDescargando] = useState(false);
   const [descargaProgress, setDescargaProgress] = useState(0);
   const [descargaCompleta, setDescargaCompleta] = useState(false);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -143,15 +133,17 @@ export function RedemptionWizard({
     if (intervalRef.current) clearInterval(intervalRef.current);
   }, []);
 
-  const iniciarDescarga = () => {
-    if (descargando || descargaCompleta) return;
-    setDescargando(true);
+  // Auto-starts the moment the user reaches step 5 — no button to click,
+  // it plays out like a real download would. Guarded by the ref (not state)
+  // so starting the interval isn't itself a setState call in the effect body.
+  useEffect(() => {
+    if (step !== 5 || descargaCompleta || intervalRef.current) return;
     intervalRef.current = setInterval(() => {
       setDescargaProgress((prev) => {
         const next = prev + Math.random() * 18 + 7;
         if (next >= 100) {
           if (intervalRef.current) clearInterval(intervalRef.current);
-          setDescargando(false);
+          intervalRef.current = null;
           setDescargaCompleta(true);
           setCompleted((c) => ({ ...c, 5: true }));
           return 100;
@@ -159,7 +151,7 @@ export function RedemptionWizard({
         return next;
       });
     }, 350);
-  };
+  }, [step, descargaCompleta]);
 
   const copyCode = () => {
     navigator.clipboard.writeText(codigo);
@@ -298,22 +290,21 @@ export function RedemptionWizard({
               {step === 3 && (
                 <div>
                   <h2 className="text-xl font-bold text-white sm:text-2xl">
-                    Abre Nintendo eShop
+                    Ve a la página de canje
                   </h2>
                   <p className="mt-2 text-sm text-white/60">
-                    Desde tu consola, con la cuenta ya en región japonesa activa, entra al
-                    ícono naranja de Nintendo eShop en el menú principal.
+                    Inicia sesión con esa misma cuenta, ahora configurada como japonesa.
                   </p>
 
-                  <div className="my-6">
-                    <Illustration icon={Smartphone} />
-                  </div>
-
-                  <ol className="list-decimal space-y-1.5 pl-5 text-sm text-white/70">
-                    <li>Abre el eShop desde el menú de tu consola.</li>
-                    <li>Confirma que la cuenta activa sea la japonesa.</li>
-                    <li>Busca el ícono de perfil / menú lateral.</li>
-                  </ol>
+                  <a
+                    href="https://ec.nintendo.com/redeem"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-6 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-violet-500 to-fuchsia-500 py-3.5 text-sm font-semibold text-white transition hover:opacity-90 sm:w-auto sm:px-6"
+                  >
+                    Ir a la página de canje
+                    <ExternalLink size={15} />
+                  </a>
 
                   <div className="mt-8">
                     <StepCheckbox
@@ -328,11 +319,10 @@ export function RedemptionWizard({
               {step === 4 && (
                 <div>
                   <h2 className="text-xl font-bold text-white sm:text-2xl">
-                    Canjea tu código
+                    Introduce el código y confirma el canje
                   </h2>
                   <p className="mt-2 text-sm text-white/60">
-                    En el menú del eShop selecciona &quot;Ingresar código&quot; (código de
-                    descarga) y pega exactamente lo siguiente:
+                    En la página de canje, introduce exactamente lo siguiente y confirma:
                   </p>
 
                   <button
@@ -368,8 +358,8 @@ export function RedemptionWizard({
                     Descarga tu juego
                   </h2>
                   <p className="mt-2 text-sm text-white/60">
-                    Una vez canjeado el código, la descarga comienza automáticamente. Aquí
-                    simulamos el progreso.
+                    Abre la eShop en tu Switch con esa misma cuenta y busca el juego en tu
+                    biblioteca — la descarga comienza automáticamente.
                   </p>
 
                   <div className="mt-6 rounded-2xl border border-white/10 bg-white/5 p-5">
@@ -385,21 +375,20 @@ export function RedemptionWizard({
                       />
                     </div>
 
-                    {!descargaCompleta ? (
-                      <button
-                        onClick={iniciarDescarga}
-                        disabled={descargando}
-                        className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-500 to-fuchsia-500 py-2.5 text-sm font-semibold transition hover:opacity-90 disabled:opacity-50"
-                      >
-                        <Download size={15} />
-                        {descargando ? "Descargando…" : "Iniciar descarga (simulada)"}
-                      </button>
-                    ) : (
-                      <p className="mt-4 flex items-center gap-1.5 text-sm text-emerald-400">
-                        <Check size={15} />
-                        Descarga completa
-                      </p>
-                    )}
+                    <p
+                      className={`mt-4 flex items-center gap-1.5 text-sm ${descargaCompleta ? "text-emerald-400" : "text-white/50"}`}
+                    >
+                      {descargaCompleta ? <Check size={15} /> : <Download size={15} />}
+                      {descargaCompleta ? "Descarga completa" : "Descargando…"}
+                    </p>
+                  </div>
+
+                  <div className="mt-5 flex items-start gap-3 rounded-2xl border border-white/10 bg-white/5 px-4 py-3.5">
+                    <Globe size={16} className="mt-0.5 shrink-0 text-white/40" />
+                    <p className="text-xs text-white/60">
+                      Si lo deseas, una vez que el juego quede asociado a tu cuenta, puedes
+                      volver a cambiar la región de la cuenta a México.
+                    </p>
                   </div>
 
                   <div className="mt-8">

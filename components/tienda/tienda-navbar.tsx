@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Search, ShoppingCart, UserPlus } from "lucide-react";
 
 import type { Currency } from "@/lib/currency";
@@ -23,6 +25,9 @@ export function TiendaNavbar({
   currency,
   onCurrencyChange,
 }: TiendaNavbarProps) {
+  const pathname = usePathname();
+  const isMisCompras = pathname?.startsWith("/tienda/mis-compras");
+
   return (
     <header className="sticky top-0 z-40 border-b border-white/10 bg-black/60 backdrop-blur-xl">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-4 px-6 py-4 sm:gap-6">
@@ -34,15 +39,22 @@ export function TiendaNavbar({
         </div>
 
         <nav className="flex shrink-0 items-center gap-1">
-          <span className="rounded-xl bg-white/10 px-4 py-2 text-sm font-medium text-white">
-            Tienda
-          </span>
-          <a
-            href="#como-canjear"
-            className="rounded-xl px-4 py-2 text-sm text-white/60 transition hover:text-white"
+          <Link
+            href="/tienda"
+            className={`rounded-xl px-4 py-2 text-sm font-medium transition ${
+              isMisCompras ? "text-white/60 hover:text-white" : "bg-white/10 text-white"
+            }`}
           >
-            Cómo canjear
-          </a>
+            Tienda
+          </Link>
+          <Link
+            href="/tienda/mis-compras"
+            className={`rounded-xl px-4 py-2 text-sm font-medium transition ${
+              isMisCompras ? "bg-white/10 text-white" : "text-white/60 hover:text-white"
+            }`}
+          >
+            Mis compras
+          </Link>
           <button
             onClick={onOpenSolicitud}
             className="flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm text-white/60 transition hover:text-white"
