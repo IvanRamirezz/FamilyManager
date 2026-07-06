@@ -9,6 +9,9 @@
 -- NOTE: if you already ran an earlier version of this file (with a `region`
 -- column), don't re-run this — use migrations/2026-07-05-plataforma-y-codigos.sql
 -- instead, which alters your existing table in place without dropping data.
+--
+-- NOTE: if your table predates the `activo` column, run
+-- migrations/2026-07-06-juegos-activo.sql instead of re-running this file.
 
 create table juegos (
   id uuid default gen_random_uuid() primary key,
@@ -23,6 +26,7 @@ create table juegos (
   color_fin text,
   destacado boolean default false,
   orden integer default 0,
+  activo boolean not null default true,
   created_at timestamptz default now()
 );
 

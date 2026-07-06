@@ -27,6 +27,7 @@ export default function TiendaPage() {
     supabase
       .from("juegos")
       .select("*")
+      .eq("activo", true)
       .order("orden")
       .then(({ data, error }) => {
         if (error) console.error(error);

@@ -177,6 +177,7 @@ create table juegos (
   color_fin text,
   destacado boolean default false,
   orden integer default 0,
+  activo boolean not null default true,
   created_at timestamptz default now()
 );
 
@@ -186,6 +187,8 @@ create policy "allow auth all" on juegos for all to authenticated using (true);
 ```
 
 Read-only for `anon` (powers the public `/tienda` catalog); writes require an authenticated session — which is exactly what the admin dashboard's "Juegos" view (`components/juegos/`) uses, since it only runs behind the `/` auth guard. `imagen_url` renders as a plain `<img>` when set (see game-card.tsx / hero-banner.tsx); when null, the card falls back to a `color_inicio`/`color_fin` CSS gradient — every seed row ships with `imagen_url` null until real cover art exists. `destacado` picks the hero banner game (falls back to the first row by `orden`); discount % is derived at render time from `precio` vs `precio_original`, never stored. `plataforma` is a fixed dropdown (`PLATAFORMAS` in `components/tienda/types.ts`: "Nintendo Switch" / "Nintendo Switch 2") — was originally a free-text `region` column (e.g. "JP"); renamed via `supabase/migrations/2026-07-05-plataforma-y-codigos.sql`. The catalog card badge colors it per platform (`PLATAFORMA_BADGE_CLASS` in the same file — red for "Nintendo Switch 2", neutral black for everything else) so the two are distinguishable at a glance.
+
+`activo` (added via `supabase/migrations/2026-07-06-juegos-activo.sql`) is a soft-delete flag — hard-deleting a `juegos` row fails once it's been sold, because `items_compra.juego_id` references it with no `on delete` behavior. `/tienda`'s catalog query filters `.eq("activo", true)`; the admin "Juegos" view fetches every row regardless of `activo` (so deactivated games can be reactivated) and dims/badges them "Inactivo". There's no hard-delete path in the UI anymore — `JuegosTable`'s toggle button flips `activo` instead.
 
 `precio`/`precio_original` are always **MXN** — that's what the admin types into `juego-form-modal.tsx`, and it's the only currency ever written to the DB. USD is a pure display conversion (see `lib/currency.ts`), never stored.
 
@@ -273,7 +276,7 @@ Schema + policies live in `supabase/storage-juegos.sql` (not auto-run — copy i
 - `components/solicitud/solicitud-form.tsx` — the sign-up form itself (fields, validation, Supabase insert, Telegram notify call). Renders just the header + form cards (or the success card), no outer page chrome, so it drops into `/tienda/online` unchanged. Fields are a hardcoded `DEFAULT_FIELDS` array (no longer reads from `localStorage`). Field ids `"1"`–`"4"` map to named DB columns via `DB_COLUMN`; extra fields (id `"5"`/`"6"`, conditionally shown) spill into `comentarios` as concatenated text. Phone field has its own country-code prefix selector (`COUNTRY_CODES`, defaults to `+52`).
 - `components/solicitudes/solicitudes-table.tsx` — admin view; approve (opens modal) or reject pending solicitudes
 - `components/solicitudes/approve-modal.tsx` — select group, preview WhatsApp message with credentials, opens `wa.me` link (hardcodes `52` as the country code prefix)
-- `components/juegos/juegos-table.tsx` — admin "Juegos" view; lists every row in `juegos` ordered by `orden`, with add/edit/delete. This (not any file) is where you manage what shows up in `/tienda`.
+- `components/juegos/juegos-table.tsx` — admin "Juegos" view; lists every row in `juegos` ordered by `orden` (active and inactive alike), with add/edit and an activate/deactivate toggle (`activo`) in place of delete — see `juegos` schema notes above for why. This (not any file) is where you manage what shows up in `/tienda`.
 - `components/juegos/juego-form-modal.tsx` — single modal used for both create and edit (`juego` prop is `null` for create); native `<input type="color">` pickers for `color_inicio`/`color_fin`, category and platform are `<select>`s restricted to `CATEGORIAS`/`PLATAFORMAS` from `components/tienda/types.ts`. Cover image is a drag-and-drop zone that uploads to the `juegos` Storage bucket and fills `imagen_url` with the public URL; a small text input below it still accepts a manually pasted URL. Also owns a "Códigos de descarga" sub-section that reads/writes `codigos_juego` directly (own add/delete, independent of the main "Guardar" button, same pattern as `MembersModal` in groups-table.tsx) — disabled with a placeholder message until the game has been saved once.
 - `app/referidos/page.tsx` — public referral landing page; entirely client-side, no DB writes; referral links use a placeholder domain (`misitio.com/ref/…`) and stats are hardcoded/local state
 - `app/tienda/page.tsx` — storefront page; owns all state (fetched `juegos`, active category, search text, cart as `Record<gameId, qty>`, cart-drawer open flag, MXN/USD `currency`) and passes it down. Not wired into the admin `View`/`Sidebar` at all.

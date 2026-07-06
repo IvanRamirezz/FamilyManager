@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Pencil, Trash2, Plus, Star } from "lucide-react";
+import { Pencil, Eye, EyeOff, Plus, Star } from "lucide-react";
 
 import { supabase } from "@/lib/supabase";
 import type { Juego } from "@/components/tienda/types";
@@ -30,16 +30,31 @@ export function JuegosTable() {
     setJuegos(data ?? []);
   };
 
-  const deleteJuego = async (id: string) => {
-    if (!confirm("¿Eliminar este juego de la tienda?")) return;
+  // Games can't be hard-deleted once sold (items_compra references them by
+  // id), so "eliminar" toggles `activo` instead — it hides the game from
+  // the public /tienda catalog while keeping past orders intact.
+  const toggleActivo = async (juego: Juego) => {
+    const activating = !juego.activo;
+    if (
+      !activating &&
+      !confirm(
+        `¿Desactivar "${juego.nombre}"? Dejará de verse en la tienda pública, pero conservas el historial de compras.`
+      )
+    )
+      return;
 
-    const { error } = await supabase.from("juegos").delete().eq("id", id);
+    const { error } = await supabase
+      .from("juegos")
+      .update({ activo: activating })
+      .eq("id", juego.id);
 
     if (error) {
       console.error(error);
       return;
     }
-    setJuegos((prev) => prev.filter((j) => j.id !== id));
+    setJuegos((prev) =>
+      prev.map((j) => (j.id === juego.id ? { ...j, activo: activating } : j))
+    );
   };
 
   return (
@@ -101,7 +116,9 @@ export function JuegosTable() {
           return (
             <div
               key={juego.id}
-              className="flex items-center gap-5 rounded-3xl border border-white/5 bg-white/5 px-6 py-4"
+              className={`flex items-center gap-5 rounded-3xl border border-white/5 bg-white/5 px-6 py-4 ${
+                juego.activo ? "" : "opacity-50"
+              }`}
             >
               <div
                 className="h-16 w-12 shrink-0 overflow-hidden rounded-xl border border-white/10"
@@ -132,6 +149,11 @@ export function JuegosTable() {
                       Destacado
                     </span>
                   )}
+                  {!juego.activo && (
+                    <span className="rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-medium text-white/50">
+                      Inactivo
+                    </span>
+                  )}
                 </div>
                 <p className="mt-0.5 text-sm text-white/50">
                   {juego.categoria} · {juego.plataforma ?? "sin plataforma"} · orden {juego.orden}
@@ -155,10 +177,15 @@ export function JuegosTable() {
                   <Pencil size={16} />
                 </button>
                 <button
-                  onClick={() => deleteJuego(juego.id)}
-                  className="rounded-xl bg-red-500/10 p-2.5 text-red-400 transition hover:bg-red-500/20"
+                  onClick={() => toggleActivo(juego)}
+                  title={juego.activo ? "Desactivar" : "Activar"}
+                  className={
+                    juego.activo
+                      ? "rounded-xl bg-red-500/10 p-2.5 text-red-400 transition hover:bg-red-500/20"
+                      : "rounded-xl bg-emerald-500/10 p-2.5 text-emerald-400 transition hover:bg-emerald-500/20"
+                  }
                 >
-                  <Trash2 size={16} />
+                  {juego.activo ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </div>
             </div>

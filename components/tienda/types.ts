@@ -19,6 +19,10 @@ export type Juego = {
   color_fin: string | null;
   destacado: boolean;
   orden: number;
+  // Soft-delete flag: false hides the game from the public /tienda catalog
+  // while keeping the row (and any items_compra referencing it) intact —
+  // hard-deleting a sold game fails on the items_compra foreign key.
+  activo: boolean;
 };
 
 export const CATEGORIAS = [
