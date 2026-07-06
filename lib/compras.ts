@@ -207,57 +207,16 @@ export function subscribeToCompra(
   };
 }
 
-// ── Server-side operations (called from the Telegram webhook) ─────
-
 // Cosmetic fallback in the shape of a real Nintendo eShop download code,
 // used only if `codigos_juego` has no unused row for a game at the moment
 // an order is confirmed. TODO(real): once inventory pressure is a real
 // concern, decide what should happen instead (block confirmation, alert
-// the admin to restock, etc.) rather than silently faking a code.
+// the admin to restock, etc.) rather than silently faking a code. Actual
+// code assignment happens in lib/compras-admin.ts (server-only, needs the
+// service-role client to read `codigos_juego`).
 export function generarCodigoMock(): string {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   const group = () =>
     Array.from({ length: 4 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
   return `${group()}-${group()}-${group()}-${group()}`;
-}
-
-// Called when the admin taps "✅ Pago exitoso" in Telegram: assigns a real
-// code from `codigos_juego` to each item (falling back to a mock one if
-// that game has no stock left), marks those codes used, then flips the
-// order to "pagada".
-export async function confirmarCompra(compraId: string): Promise<void> {
-  const { data: items, error } = await supabase
-    .from("items_compra")
-    .select("id, juego_id")
-    .eq("compra_id", compraId);
-
-  if (error) {
-    console.error(error);
-    return;
-  }
-
-  for (const item of items ?? []) {
-    const { data: disponible } = await supabase
-      .from("codigos_juego")
-      .select("id, codigo")
-      .eq("juego_id", item.juego_id)
-      .eq("usado", false)
-      .limit(1)
-      .maybeSingle();
-
-    const codigo = disponible?.codigo ?? generarCodigoMock();
-
-    if (disponible) {
-      await supabase.from("codigos_juego").update({ usado: true }).eq("id", disponible.id);
-    }
-
-    await supabase.from("items_compra").update({ codigo }).eq("id", item.id);
-  }
-
-  await supabase.from("compras").update({ estado: "pagada" }).eq("id", compraId);
-}
-
-// Called when the admin taps "❌ Pago erróneo" in Telegram.
-export async function rechazarCompra(compraId: string): Promise<void> {
-  await supabase.from("compras").update({ estado: "rechazada" }).eq("id", compraId);
 }

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { confirmarCompra, rechazarCompra } from "@/lib/compras";
+import { confirmarCompra, rechazarCompra } from "@/lib/compras-admin";
 
 const API = `https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}`;
 
@@ -20,6 +20,7 @@ export async function POST(req: NextRequest) {
     const chatId = cb.message.chat.id;
     const name = process.env.TELEGRAM_PAYMENT_NAME!;
     const number = process.env.TELEGRAM_PAYMENT_NUMBER!;
+    const fullText = `Banco: NU\nNombre: ${name}\nNúmero: ${number}`;
 
     await Promise.all([
       // Dismiss the loading spinner on the button
@@ -31,7 +32,7 @@ export async function POST(req: NextRequest) {
         parse_mode: "HTML",
         reply_markup: {
           inline_keyboard: [
-            [{ text: "📋 Copiar número", copy_text: { text: number } }],
+            [{ text: "📋 Copiar datos completos", copy_text: { text: fullText } }],
           ],
         },
       }),

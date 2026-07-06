@@ -36,20 +36,21 @@ const METODOS: { id: MetodoPago; label: string; icon: typeof Building2 }[] = [
   { id: "bbva", label: "Pago con BBVA", icon: Wallet },
 ];
 
-// Placeholder payment details — swap for the real business info before
-// going live. None of this is read from an env var yet since there's no
-// payment gateway behind it.
+// Real business payment info. Not read from an env var since it's meant to
+// be shown to every buyer — it's not a secret, just the account details
+// customers need to pay into.
 const DATOS_TRANSFERENCIA = {
-  banco: "STP",
-  clabe: "646180157000000004",
-  titular: "Nintendo Family Manager S.A. de C.V.",
+  banco: "NU",
+  clabe: "638180010162263999",
+  titular: "Ivan Ramirez",
 };
 const DATOS_OXXO = {
-  referencia: "9351 0284 7716",
+  referencia: "2242 1704 2049 9423",
 };
 const DATOS_BBVA = {
-  cuenta: "4152 3134 5678 9012",
-  titular: "Nintendo Family Manager S.A. de C.V.",
+  cuenta: "159 327 7280",
+  clabe: "012180015932772804",
+  titular: "Ivan Martin Ramirez Rodriguez",
 };
 
 interface CheckoutModalProps {
@@ -258,13 +259,24 @@ export function CheckoutModal({ items, onClose, onOrderPlaced }: CheckoutModalPr
                 <Row label="Titular" value={DATOS_BBVA.titular} />
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <p className="text-xs text-white/40">Cuenta / celular BBVA</p>
+                    <p className="text-xs text-white/40">Cuenta BBVA</p>
                     <p className="font-mono">{DATOS_BBVA.cuenta}</p>
                   </div>
                   <CopyButton
-                    copied={copiedKey === "bbva"}
-                    onClick={() => copy(DATOS_BBVA.cuenta, "bbva")}
-                    label="Copiar"
+                    copied={copiedKey === "bbva-cuenta"}
+                    onClick={() => copy(DATOS_BBVA.cuenta, "bbva-cuenta")}
+                    label="Copiar cuenta"
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs text-white/40">CLABE</p>
+                    <p className="font-mono">{DATOS_BBVA.clabe}</p>
+                  </div>
+                  <CopyButton
+                    copied={copiedKey === "bbva-clabe"}
+                    onClick={() => copy(DATOS_BBVA.clabe, "bbva-clabe")}
+                    label="Copiar CLABE"
                   />
                 </div>
               </div>
@@ -340,7 +352,7 @@ export function CheckoutModal({ items, onClose, onOrderPlaced }: CheckoutModalPr
         <RedemptionWizardModal
           juegoNombre={wizardItem.nombre}
           // "confirmado" only renders once items have real codes assigned
-          // by confirmarCompra() — see lib/compras.ts.
+          // by confirmarCompra() — see lib/compras-admin.ts.
           codigo={wizardItem.codigo ?? ""}
           imagenUrl={wizardItem.imagenUrl}
           colorInicio={wizardItem.colorInicio}

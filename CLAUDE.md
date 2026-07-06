@@ -21,6 +21,7 @@ Requires `.env.local`:
 ```
 NEXT_PUBLIC_SUPABASE_URL=
 NEXT_PUBLIC_SUPABASE_ANON_KEY=
+SUPABASE_SERVICE_ROLE_KEY= # server-only — bypasses RLS; used by lib/supabase-admin.ts for the Telegram webhook's codigos_juego access. Never prefix with NEXT_PUBLIC_.
 TELEGRAM_BOT_TOKEN=        # bot token from @BotFather
 TELEGRAM_CHAT_ID=          # chat/group ID where notifications are sent
 TELEGRAM_PAYMENT_NAME=     # account holder name shown in payment message
@@ -52,7 +53,7 @@ Admin dashboard (single page, Spanish UI) for managing Nintendo Online family gr
 
 One shared webhook (`app/api/telegram-webhook/route.ts`) fields callback queries for two independent bot flows — register it once as the bot's webhook via Telegram's `setWebhook` API:
 
-- **Solicitud flow**: `app/api/notify-telegram/route.ts` is called by the `/solicitud` form; forwards the new request to the Telegram chat (`TELEGRAM_CHAT_ID`) as an HTML message with inline keyboard buttons (copy email, open WhatsApp, "Continuar"). The webhook's `show_payment` callback replies with `TELEGRAM_PAYMENT_NAME`/`TELEGRAM_PAYMENT_NUMBER`.
+- **Solicitud flow**: `app/api/notify-telegram/route.ts` is called by the `/solicitud` form; forwards the new request to the Telegram chat (`TELEGRAM_CHAT_ID`) as an HTML message with inline keyboard buttons (copy email, open WhatsApp, "💳 Método de pago"). The webhook's `show_payment` callback replies with `TELEGRAM_PAYMENT_NAME`/`TELEGRAM_PAYMENT_NUMBER`, with a button that copies the full `Banco/Nombre/Número` block (not just the raw number).
 - **Checkout flow**: `app/api/notify-telegram-compra/route.ts` is called by `CheckoutModal` right after an order is created in Supabase; sends the order summary with two buttons, `callback_data` of `compra_pagada:<id>` and `compra_rechazada:<id>`. The webhook handles both by calling `confirmarCompra`/`rechazarCompra` from `lib/compras.ts` (real code assignment from `codigos_juego`, then flips `compras.estado`) and replies confirming the action. This is what actually drives the buyer's screen forward — see "Checkout & redemption flow" below.
 
 ### Business logic constants
@@ -76,7 +77,7 @@ Gmail treats `a.b@gmail.com` and `ab@gmail.com` as the same inbox. `normalizeEma
 
 The carrito → checkout → pago → "mis compras" → asistente de canje flow is **real end-to-end except for the payment gateway itself**: paying is still "transfer money and tell us", but order state genuinely lives in Supabase (`compras` + `items_compra` — see `supabase/migrations/2026-07-06-compras.sql`) and is genuinely driven by a human (the admin) confirming or rejecting in Telegram, not a button the buyer clicks. What's still a stand-in, marked `TODO(real)` in `lib/compras.ts`:
 
-- **No payment gateway.** `CheckoutModal`'s "Ya realicé mi pago" just creates a `pendiente_confirmacion` order and notifies the admin — there's no Stripe/Conekta charge, no real OXXO/transfer reference generation. Payment method details (`DATOS_TRANSFERENCIA`/`DATOS_OXXO`/`DATOS_BBVA` in `checkout-modal.tsx`) are placeholder business info to swap before going live.
+- **No payment gateway.** `CheckoutModal`'s "Ya realicé mi pago" just creates a `pendiente_confirmacion` order and notifies the admin — there's no Stripe/Conekta charge, and `DATOS_OXXO`'s reference number is a fixed value (not generated per-order), so the same OXXO reference is shown to every buyer. `DATOS_TRANSFERENCIA`/`DATOS_OXXO`/`DATOS_BBVA` in `checkout-modal.tsx` hold the real account details (NU CLABE, BBVA cuenta+CLABE) — update them there if the accounts ever change.
 - **Code fallback.** `confirmarCompra()` (called from the Telegram webhook) pulls a real unused row from `codigos_juego` per item and marks it used — but if a game has zero stock left, it silently falls back to `generarCodigoMock()` (a cosmetic string) instead of blocking the confirmation or alerting anyone. Decide what should happen there once inventory pressure is a real concern.
 - **"Región: Japón"** is fixed copy in `purchase-summary-card.tsx` and `game-info-card.tsx`, not a DB field — this business always ships Japan-region accounts, so it isn't parameterized.
 
@@ -248,7 +249,11 @@ create policy "allow auth all" on items_compra for all to authenticated using (t
 alter publication supabase_realtime add table compras;
 ```
 
-`anon update` on both tables is intentionally permissive — same "if you know the (unguessable) uuid, you can touch the row" convention as `grupos`/`miembros_grupo`/`solicitudes` elsewhere in this app. There's no service-role key anywhere in this project, so the Telegram webhook updates these rows through the same anon client the browser uses. `items_compra.codigo` starts `null` and is only ever set by `confirmarCompra()` server-side (via the webhook) — never by the buyer's browser directly.
+`anon update` on both tables is intentionally permissive — same "if you know the (unguessable) uuid, you can touch the row" convention as `grupos`/`miembros_grupo`/`solicitudes` elsewhere in this app; the buyer's browser needs `compras`/`items_compra` write access for `crearCompra`. `codigos_juego` stays locked to `authenticated` only (see its own section above) — the Telegram webhook reads/writes it through `lib/supabase-admin.ts`'s service-role client instead (see below), not the anon one. `items_compra.codigo` starts `null` and is only ever set by `confirmarCompra()` server-side (via the webhook) — never by the buyer's browser directly.
+
+### Server-only Supabase client (`lib/supabase-admin.ts`, `lib/compras-admin.ts`)
+
+`SUPABASE_SERVICE_ROLE_KEY` backs a second Supabase client that bypasses RLS entirely — the **only** place in this app with elevated DB access. It exists specifically because the Telegram webhook (`app/api/telegram-webhook/route.ts`) needs to read an unused row from `codigos_juego` and mark it used, and that table deliberately has no `anon` policy (codes must never be readable by a public/browser client). `confirmarCompra`/`rechazarCompra` live in `lib/compras-admin.ts`, not `lib/compras.ts`, specifically so this client is never pulled into a "use client" bundle — everything else in the checkout flow (`crearCompra`, `getCompra`, `getMisCompras`, `subscribeToCompra`) stays on the regular anon client in `lib/compras.ts`, which is safe for the buyer's browser to use directly.
 
 ### Storage: `juegos` bucket
 

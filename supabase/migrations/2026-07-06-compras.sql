@@ -3,9 +3,11 @@
 --
 -- Buyers have no login, so RLS here follows the same permissive pattern
 -- already used for grupos/miembros_grupo/solicitudes in this project: anon
--- can insert/select/update by knowing a row's (unguessable) uuid. There is
--- no service-role key anywhere in this app, so the Telegram webhook updates
--- these rows using the same anon client everything else uses.
+-- can insert/select/update by knowing a row's (unguessable) uuid — the
+-- buyer's browser needs that to place an order. The Telegram webhook,
+-- which also needs to touch `codigos_juego` (locked to `authenticated`
+-- only, see that table's own migration), instead uses a service-role
+-- client (lib/supabase-admin.ts) that bypasses RLS entirely.
 
 create table compras (
   id uuid default gen_random_uuid() primary key,

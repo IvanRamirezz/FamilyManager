@@ -21,7 +21,7 @@ export async function POST(req: NextRequest) {
           { text: "💬 WhatsApp", url: waUrl },
         ],
         [
-          { text: "✅ Continuar", callback_data: "show_payment" },
+          { text: "💳 Método de pago", callback_data: "show_payment" },
         ],
       ],
     },
