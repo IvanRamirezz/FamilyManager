@@ -51,7 +51,7 @@ export default function DashboardPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#071E26] text-white flex">
+    <main className="min-h-screen bg-[#071E26] text-white flex flex-col lg:flex-row">
       <Sidebar
         activeView={activeView}
         onNavigate={(view: string) =>
@@ -59,7 +59,7 @@ export default function DashboardPage() {
         }
       />
 
-      <section className="flex-1 p-8">
+      <section className="flex-1 p-4 sm:p-8">
         {activeView === "Dashboard" && (
           <>
             <div className="mb-8">
@@ -74,8 +74,8 @@ export default function DashboardPage() {
 
             <StatsCards />
 
-            <div className="mt-6 grid grid-cols-3 gap-6">
-              <div className="col-span-2">
+            <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
+              <div className="lg:col-span-2">
                 <CreateGroupModal />
               </div>
               <div className="flex flex-col gap-4">

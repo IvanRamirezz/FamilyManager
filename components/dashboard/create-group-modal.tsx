@@ -49,7 +49,7 @@ function Row({
   children: React.ReactNode;
 }) {
   return (
-    <div className="grid grid-cols-[140px_1fr] items-center gap-4 border-b border-white/5 py-4">
+    <div className="grid grid-cols-1 gap-2 border-b border-white/5 py-4 sm:grid-cols-[140px_1fr] sm:items-center sm:gap-4">
       <span className="text-sm text-white/50">
         {label}
       </span>
@@ -301,6 +301,7 @@ export function CreateGroupModal() {
               }
               placeholder="No generado"
               className="
+                min-w-0
                 flex-1
                 rounded-xl
                 border
@@ -425,6 +426,7 @@ export function CreateGroupModal() {
                           generateEmail();
                       }}
                       className="
+                        min-w-0
                         flex-1
                         rounded-xl
                         border
@@ -471,6 +473,7 @@ export function CreateGroupModal() {
               }
               placeholder="No generada"
               className="
+                min-w-0
                 flex-1
                 rounded-xl
                 border

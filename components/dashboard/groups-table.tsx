@@ -29,20 +29,6 @@ import { normalizeEmail } from "@/lib/email-generator";
 const SLOTS = 7;
 const PAGE_SIZE = 10;
 
-const AVATAR_COLORS = [
-  "bg-purple-500",
-  "bg-blue-500",
-  "bg-teal-500",
-  "bg-indigo-500",
-  "bg-amber-500",
-  "bg-pink-500",
-  "bg-cyan-600",
-];
-
-const AVATAR_LETTERS = [
-  "J", "M", "C", "L", "A", "F", "R",
-];
-
 // ── Types ────────────────────────────────────────
 
 type Grupo = {
@@ -742,98 +728,65 @@ export function GroupsTable() {
               key={group.id}
               className="
                 flex
-                items-center
-                gap-6
+                flex-col
+                gap-4
                 rounded-3xl
                 border
                 border-white/5
                 bg-white/5
-                px-6
-                py-5
+                px-4
+                py-4
+                sm:flex-row
+                sm:items-center
+                sm:gap-6
+                sm:px-6
+                sm:py-5
               "
             >
-              {/* Group icon */}
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#134B5F]">
-                <Users
-                  size={24}
-                  className="text-[#A8DADC]"
-                />
-              </div>
+              {/* Group icon + name + email + dates */}
+              <div className="flex items-center gap-4 sm:w-56 sm:shrink-0">
+                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#134B5F]">
+                  <Users
+                    size={24}
+                    className="text-[#A8DADC]"
+                  />
+                </div>
 
-              {/* Name + email + dates */}
-              <div className="w-56 shrink-0">
-                <h3 className="text-lg font-semibold">
-                  {group.nombre}
-                </h3>
+                <div className="min-w-0">
+                  <h3 className="truncate text-lg font-semibold">
+                    {group.nombre}
+                  </h3>
 
-                <p className="mt-0.5 text-sm text-white/50">
-                  {group.correo}
-                </p>
+                  <p className="mt-0.5 truncate text-sm text-white/50">
+                    {group.correo}
+                  </p>
 
-                <div className="mt-2 flex items-center gap-1 text-xs text-white/40">
-                  <Calendar size={12} />
-                  <span>
-                    Inicio:{" "}
-                    {new Date(
-                      group.fecha_inicio
-                    ).toLocaleDateString("es-MX")}
-                  </span>
-                  <span className="mx-1">·</span>
-                  <span>
-                    Fin:{" "}
-                    {new Date(
-                      group.fecha_fin
-                    ).toLocaleDateString("es-MX")}
-                  </span>
+                  <div className="mt-2 flex flex-wrap items-center gap-1 text-xs text-white/40">
+                    <Calendar size={12} />
+                    <span>
+                      Inicio:{" "}
+                      {new Date(
+                        group.fecha_inicio
+                      ).toLocaleDateString("es-MX")}
+                    </span>
+                    <span className="mx-1">·</span>
+                    <span>
+                      Fin:{" "}
+                      {new Date(
+                        group.fecha_fin
+                      ).toLocaleDateString("es-MX")}
+                    </span>
+                  </div>
                 </div>
               </div>
 
               {/* Members */}
-              <div className="flex-1">
+              <div className="sm:flex-1">
                 <p className="mb-2 text-sm text-white/60">
-                  Miembros ({miembros}/{SLOTS})
+                  Miembros: {miembros}/{SLOTS}
                 </p>
 
-                <div className="mb-2 flex gap-1.5">
-                  {Array.from({ length: SLOTS }).map(
-                    (_, i) => {
-                      const filled = i < miembros;
-                      return filled ? (
-                        <div
-                          key={i}
-                          className={`
-                            flex
-                            h-8
-                            w-8
-                            items-center
-                            justify-center
-                            rounded-full
-                            text-xs
-                            font-bold
-                            text-white
-                            ${AVATAR_COLORS[i]}
-                          `}
-                        >
-                          {AVATAR_LETTERS[i]}
-                        </div>
-                      ) : (
-                        <div
-                          key={i}
-                          className="
-                            h-8
-                            w-8
-                            rounded-full
-                            border-2
-                            border-dashed
-                            border-white/20
-                          "
-                        />
-                      );
-                    }
-                  )}
-                </div>
-
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                <div className="h-1.5 w-full max-w-xs overflow-hidden rounded-full bg-white/10">
                   <div
                     className={`h-full rounded-full transition-all ${barColor(pct)}`}
                     style={{ width: `${pct}%` }}
