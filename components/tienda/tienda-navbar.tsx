@@ -13,7 +13,6 @@ interface TiendaNavbarProps {
   onSearchChange: (value: string) => void;
   cartCount: number;
   onOpenCart: () => void;
-  onOpenSolicitud: () => void;
   currency: Currency;
   onCurrencyChange: (currency: Currency) => void;
 }
@@ -23,12 +22,13 @@ export function TiendaNavbar({
   onSearchChange,
   cartCount,
   onOpenCart,
-  onOpenSolicitud,
   currency,
   onCurrencyChange,
 }: TiendaNavbarProps) {
   const pathname = usePathname();
   const isMisCompras = pathname?.startsWith("/tienda/mis-compras");
+  const isOnline = pathname?.startsWith("/tienda/online");
+  const isTienda = !isMisCompras && !isOnline;
 
   return (
     <header className="sticky top-0 z-40 border-b border-white/10 bg-black/60 backdrop-blur-xl">
@@ -44,7 +44,7 @@ export function TiendaNavbar({
           <Link
             href="/tienda"
             className={`rounded-xl px-4 py-2 text-sm font-medium transition ${
-              isMisCompras ? "text-white/60 hover:text-white" : "bg-white/10 text-white"
+              isTienda ? "bg-white/10 text-white" : "text-white/60 hover:text-white"
             }`}
           >
             Tienda
@@ -57,13 +57,15 @@ export function TiendaNavbar({
           >
             Mis compras
           </Link>
-          <button
-            onClick={onOpenSolicitud}
-            className="flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm text-white/60 transition hover:text-white"
+          <Link
+            href="/tienda/online"
+            className={`flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-medium transition ${
+              isOnline ? "bg-white/10 text-white" : "text-white/60 hover:text-white"
+            }`}
           >
             <UserPlus size={14} />
             Nintendo Switch Online
-          </button>
+          </Link>
         </nav>
 
         <div className="relative min-w-[180px] flex-1">

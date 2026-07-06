@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Solicitud — Nintendo Switch Online",
+  title: "NeoCodes — Nintendo Switch Online",
 };
 
-export default function SolicitudLayout({
+export default function TiendaOnlineLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;

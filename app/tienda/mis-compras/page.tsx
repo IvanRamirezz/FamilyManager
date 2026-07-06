@@ -12,7 +12,6 @@ import {
   type ItemCompra,
 } from "@/lib/compras";
 import { TiendaNavbar } from "@/components/tienda/tienda-navbar";
-import { SolicitudModal } from "@/components/tienda/solicitud-modal";
 import { PurchaseSummaryList } from "@/components/tienda/purchase-summary-card";
 import { RedemptionWizardModal } from "@/components/canje/redemption-wizard-modal";
 import { formatPrice, type Currency } from "@/lib/currency";
@@ -87,7 +86,6 @@ export default function MisComprasPage() {
   const [loading, setLoading] = useState(true);
   const [wizardItem, setWizardItem] = useState<ItemCompra | null>(null);
   const [search, setSearch] = useState("");
-  const [solicitudOpen, setSolicitudOpen] = useState(false);
   const [currency, setCurrency] = useState<Currency>("MXN");
 
   useEffect(() => {
@@ -108,7 +106,6 @@ export default function MisComprasPage() {
         onSearchChange={setSearch}
         cartCount={0}
         onOpenCart={() => router.push("/tienda")}
-        onOpenSolicitud={() => setSolicitudOpen(true)}
         currency={currency}
         onCurrencyChange={setCurrency}
       />
@@ -145,10 +142,6 @@ export default function MisComprasPage() {
           plataforma={wizardItem.plataforma}
           onClose={() => setWizardItem(null)}
         />
-      )}
-
-      {solicitudOpen && (
-        <SolicitudModal onClose={() => setSolicitudOpen(false)} />
       )}
     </main>
   );

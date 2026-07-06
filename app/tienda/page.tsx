@@ -9,7 +9,6 @@ import { CategoryFilters } from "@/components/tienda/category-filters";
 import { GameGrid } from "@/components/tienda/game-grid";
 import { CartDrawer, type CartItem } from "@/components/tienda/cart-drawer";
 import { CheckoutModal } from "@/components/tienda/checkout-modal";
-import { SolicitudModal } from "@/components/tienda/solicitud-modal";
 import type { Juego } from "@/components/tienda/types";
 import type { Currency } from "@/lib/currency";
 
@@ -22,7 +21,6 @@ export default function TiendaPage() {
   const [addedId, setAddedId] = useState<string | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
-  const [solicitudOpen, setSolicitudOpen] = useState(false);
   const [currency, setCurrency] = useState<Currency>("MXN");
 
   useEffect(() => {
@@ -93,7 +91,6 @@ export default function TiendaPage() {
         onSearchChange={setSearch}
         cartCount={cartCount}
         onOpenCart={() => setCartOpen(true)}
-        onOpenSolicitud={() => setSolicitudOpen(true)}
         currency={currency}
         onCurrencyChange={setCurrency}
       />
@@ -147,10 +144,6 @@ export default function TiendaPage() {
           onClose={() => setCheckoutOpen(false)}
           onOrderPlaced={() => setCart({})}
         />
-      )}
-
-      {solicitudOpen && (
-        <SolicitudModal onClose={() => setSolicitudOpen(false)} />
       )}
     </main>
   );
