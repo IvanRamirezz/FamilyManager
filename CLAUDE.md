@@ -210,6 +210,25 @@ create policy "allow auth all" on codigos_juego for all to authenticated using (
 
 Per-game stock of redemption/download codes, managed from the "Códigos de descarga" section inside `components/juegos/juego-form-modal.tsx` (only available once the game has been saved, since it needs a real `juego.id`). Deliberately has **no `anon` policy at all** — unlike `juegos`, these are the actual codes being sold, so only an authenticated admin session can read or write them; a code never leaks into the public `/tienda` catalog fetch. `usado` exists for a future checkout flow to mark a code as assigned to a sale — nothing sets it yet, so every code an admin adds shows as "Disponible" until that flow is built.
 
+### `users`
+
+Schema + RLS live in `supabase/migrations/2026-07-25-auth-clientes.sql` (not auto-run). Storefront customer accounts — entirely separate from the admin's Supabase Auth login (`/login` → `/PANEL_SECRETO`).
+
+```sql
+create table if not exists public.users (
+  id uuid default gen_random_uuid() primary key,
+  email text not null,
+  password_hash text not null,
+  name text,
+  created_at timestamptz default now()
+);
+
+alter table users enable row level security;
+create unique index if not exists users_email_lower_idx on public.users (lower(email));
+```
+
+Deliberately has **no policy at all** for `anon` or `authenticated` — like `codigos_juego`, but stricter: `password_hash` must never be reachable with the anon key under any circumstance. All reads/writes go through the service-role client (`lib/supabase-admin.ts`) via `lib/auth.ts`/`lib/auth-actions.ts`, never the anon client used elsewhere in `lib/`. `name` is populated from the "Usuario" field on `/registro` (labeled "Usuario" in the UI, stored in the `name` column). Session identity itself is a signed JWT (`jose`, `SESSION_SECRET`) in an httpOnly `session` cookie — not a Supabase Auth session — see `lib/auth.ts`.
+
 ### `compras` / `items_compra`
 
 Schema + RLS + Realtime enablement live in `supabase/migrations/2026-07-06-compras.sql` (not auto-run). Backs the `/tienda` checkout flow described above.
