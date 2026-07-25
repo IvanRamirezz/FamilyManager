@@ -105,7 +105,7 @@ export default function MisComprasPage() {
         search={search}
         onSearchChange={setSearch}
         cartCount={0}
-        onOpenCart={() => router.push("/tienda")}
+        onOpenCart={() => router.push("/")}
         currency={currency}
         onCurrencyChange={setCurrency}
       />

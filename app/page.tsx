@@ -1,121 +1,151 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 
 import { supabase } from "@/lib/supabase";
-import { Sidebar } from "@/components/layout/sidebar";
-import { StatsCards } from "@/components/dashboard/stats-cards";
-import { CreateGroupModal } from "@/components/dashboard/create-group-modal";
-import { ExpiringGroups } from "@/components/dashboard/expiring-groups";
-import { GroupsTable } from "@/components/dashboard/groups-table";
-import { CodigosCard } from "@/components/dashboard/codigos-card";
-import { FormLinkCard } from "@/components/dashboard/form-link-card";
-import { SolicitudesTable } from "@/components/solicitudes/solicitudes-table";
-import { JuegosTable } from "@/components/juegos/juegos-table";
-type View = "Dashboard" | "Grupos" | "Solicitudes" | "Juegos";
+import { TiendaNavbar } from "@/components/tienda/tienda-navbar";
+import { HeroBanner } from "@/components/tienda/hero-banner";
+import { CategoryFilters } from "@/components/tienda/category-filters";
+import { GameGrid } from "@/components/tienda/game-grid";
+import { CartDrawer, type CartItem } from "@/components/tienda/cart-drawer";
+import { CheckoutModal } from "@/components/tienda/checkout-modal";
+import type { Juego } from "@/components/tienda/types";
+import type { Currency } from "@/lib/currency";
 
-export default function DashboardPage() {
-  const router = useRouter();
-  const [activeView, setActiveView] =
-    useState<View>("Dashboard");
-  const [checking, setChecking] = useState(true);
+export default function TiendaPage() {
+  const [games, setGames] = useState<Juego[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [category, setCategory] = useState("Todos");
+  const [search, setSearch] = useState("");
+  const [cart, setCart] = useState<Record<string, number>>({});
+  const [addedId, setAddedId] = useState<string | null>(null);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [currency, setCurrency] = useState<Currency>("MXN");
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      if (!data.session) {
-        router.replace("/login");
-      } else {
-        setChecking(false);
-      }
+    supabase
+      .from("juegos")
+      .select("*")
+      .eq("activo", true)
+      .order("orden")
+      .then(({ data, error }) => {
+        if (error) console.error(error);
+        setGames(data ?? []);
+        setLoading(false);
+      });
+  }, []);
+
+  const filteredGames = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return games.filter((g) => {
+      const matchesCategory = category === "Todos" || g.categoria === category;
+      const matchesSearch = !q || g.nombre.toLowerCase().includes(q);
+      return matchesCategory && matchesSearch;
+    });
+  }, [games, category, search]);
+
+  const featuredGame = games.find((g) => g.destacado) ?? games[0];
+
+  const cartItems: CartItem[] = useMemo(
+    () =>
+      Object.entries(cart)
+        .map(([id, qty]) => {
+          const game = games.find((g) => g.id === id);
+          return game ? { game, qty } : null;
+        })
+        .filter((item): item is CartItem => item !== null),
+    [cart, games]
+  );
+
+  const cartCount = Object.values(cart).reduce((sum, qty) => sum + qty, 0);
+
+  const addToCart = (game: Juego) => {
+    setCart((prev) => ({ ...prev, [game.id]: (prev[game.id] ?? 0) + 1 }));
+    setAddedId(game.id);
+    setTimeout(() => setAddedId(null), 1200);
+  };
+
+  const increaseQty = (gameId: string) =>
+    setCart((prev) => ({ ...prev, [gameId]: (prev[gameId] ?? 0) + 1 }));
+
+  const decreaseQty = (gameId: string) =>
+    setCart((prev) => {
+      const next = { ...prev };
+      const qty = (next[gameId] ?? 0) - 1;
+      if (qty <= 0) delete next[gameId];
+      else next[gameId] = qty;
+      return next;
     });
 
-    const { data: listener } =
-      supabase.auth.onAuthStateChange(
-        (_event, session) => {
-          if (!session) router.replace("/login");
-        }
-      );
-
-    return () => listener.subscription.unsubscribe();
-  }, [router]);
-
-  if (checking) {
-    return (
-      <main className="min-h-screen bg-[#071E26] flex items-center justify-center">
-        <span className="text-white/40 text-sm">
-          Cargando…
-        </span>
-      </main>
-    );
-  }
+  const removeFromCart = (gameId: string) =>
+    setCart((prev) => {
+      const next = { ...prev };
+      delete next[gameId];
+      return next;
+    });
 
   return (
-    <main className="min-h-screen bg-[#071E26] text-white flex flex-col lg:flex-row">
-      <Sidebar
-        activeView={activeView}
-        onNavigate={(view: string) =>
-          setActiveView(view as View)
-        }
+    <main className="min-h-screen bg-[#07060b] text-white">
+      <TiendaNavbar
+        search={search}
+        onSearchChange={setSearch}
+        cartCount={cartCount}
+        onOpenCart={() => setCartOpen(true)}
+        currency={currency}
+        onCurrencyChange={setCurrency}
       />
 
-      <section className="flex-1 p-4 sm:p-8">
-        {activeView === "Dashboard" && (
-          <>
-            <div className="mb-8">
-              <h1 className="text-4xl font-bold">
-                Dashboard
-              </h1>
-
-              <p className="mt-2 text-white/60">
-                Administra tus grupos Nintendo.
-              </p>
-            </div>
-
-            <StatsCards />
-
-            <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
-              <div className="lg:col-span-2">
-                <CreateGroupModal />
-              </div>
-              <div className="flex flex-col gap-4">
-                <FormLinkCard />
-                <CodigosCard />
-              </div>
-            </div>
-
-            <div className="mt-6">
-              <ExpiringGroups
-                onNavigate={(v) =>
-                  setActiveView(v as View)
-                }
-              />
-            </div>
-          </>
+      <div className="mx-auto max-w-7xl px-6 py-8">
+        {featuredGame && (
+          <div className="mb-10">
+            <HeroBanner game={featuredGame} onAdd={addToCart} currency={currency} />
+          </div>
         )}
 
-        {activeView === "Grupos" && (
-          <GroupsTable />
+        <div className="mb-6">
+          <CategoryFilters active={category} onChange={setCategory} />
+        </div>
+
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="text-2xl font-bold">Catálogo completo</h2>
+          <span className="text-sm text-white/40">
+            {filteredGames.length} juego{filteredGames.length !== 1 ? "s" : ""}
+          </span>
+        </div>
+
+        {loading ? (
+          <p className="py-16 text-center text-white/30">Cargando catálogo…</p>
+        ) : games.length === 0 ? (
+          <p className="py-16 text-center text-white/30">
+            Aún no hay juegos cargados en la tabla &quot;juegos&quot;.
+          </p>
+        ) : (
+          <GameGrid games={filteredGames} addedId={addedId} onAdd={addToCart} currency={currency} />
         )}
+      </div>
 
-        {activeView === "Solicitudes" && (
-          <>
-            <div className="mb-8">
-              <h1 className="text-4xl font-bold">
-                Solicitudes
-              </h1>
+      <CartDrawer
+        open={cartOpen}
+        items={cartItems}
+        onClose={() => setCartOpen(false)}
+        onIncrease={increaseQty}
+        onDecrease={decreaseQty}
+        onRemove={removeFromCart}
+        onCheckout={() => {
+          setCartOpen(false);
+          setCheckoutOpen(true);
+        }}
+        currency={currency}
+      />
 
-              <p className="mt-2 text-white/60">
-                Personas que quieren unirse a un grupo.
-              </p>
-            </div>
-
-            <SolicitudesTable />
-          </>
-        )}
-
-        {activeView === "Juegos" && <JuegosTable />}
-      </section>
+      {checkoutOpen && (
+        <CheckoutModal
+          items={cartItems}
+          onClose={() => setCheckoutOpen(false)}
+          onOrderPlaced={() => setCart({})}
+        />
+      )}
     </main>
   );
 }

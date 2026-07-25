@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Copy, Check, ExternalLink } from "lucide-react";
 
-const url = "https://family-manager-eight.vercel.app/tienda/online";
+const url = "https://family-manager-eight.vercel.app/online";
 
 export function FormLinkCard() {
   const [copied, setCopied] = useState(false);
@@ -33,7 +33,7 @@ export function FormLinkCard() {
             : <Copy size={15} />}
         </button>
         <a
-          href="/tienda/online"
+          href="/online"
           target="_blank"
           rel="noopener noreferrer"
           title="Abrir formulario"

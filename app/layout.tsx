@@ -11,8 +11,7 @@ const manrope = Manrope({
 });
 
 export const metadata: Metadata = {
-  title: "Nintendo Family Manager",
-  description: "Dashboard administrativo",
+  title: "NeoCodes — Tienda de códigos digitales",
 };
 
 export default function RootLayout({

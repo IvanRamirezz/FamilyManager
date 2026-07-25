@@ -27,8 +27,8 @@ export function TiendaNavbar({
   onCurrencyChange,
 }: TiendaNavbarProps) {
   const pathname = usePathname();
-  const isMisCompras = pathname?.startsWith("/tienda/mis-compras");
-  const isOnline = pathname?.startsWith("/tienda/online");
+  const isMisCompras = pathname?.startsWith("/mis-compras");
+  const isOnline = pathname?.startsWith("/online");
   const isTienda = !isMisCompras && !isOnline;
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -49,14 +49,14 @@ export function TiendaNavbar({
           </div>
 
           <nav className="hidden shrink-0 items-center gap-1 lg:flex">
-            <Link href="/tienda" className={navLinkClass(isTienda)}>
+            <Link href="/" className={navLinkClass(isTienda)}>
               Tienda
             </Link>
-            <Link href="/tienda/mis-compras" className={navLinkClass(isMisCompras)}>
+            <Link href="/mis-compras" className={navLinkClass(isMisCompras)}>
               Mis compras
             </Link>
             <Link
-              href="/tienda/online"
+              href="/online"
               className={`flex items-center gap-1.5 ${navLinkClass(isOnline)}`}
             >
               <UserPlus size={14} />
@@ -135,21 +135,21 @@ export function TiendaNavbar({
 
             <nav className="flex flex-col gap-1">
               <Link
-                href="/tienda"
+                href="/"
                 onClick={() => setMobileOpen(false)}
                 className={navLinkClass(isTienda)}
               >
                 Tienda
               </Link>
               <Link
-                href="/tienda/mis-compras"
+                href="/mis-compras"
                 onClick={() => setMobileOpen(false)}
                 className={navLinkClass(isMisCompras)}
               >
                 Mis compras
               </Link>
               <Link
-                href="/tienda/online"
+                href="/online"
                 onClick={() => setMobileOpen(false)}
                 className={`flex items-center gap-1.5 ${navLinkClass(isOnline)}`}
               >

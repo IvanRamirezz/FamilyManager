@@ -86,8 +86,8 @@ export function JuegosTable() {
           <h1 className="text-4xl font-bold">Juegos</h1>
           <p className="mt-2 text-white/60">
             Catálogo de la tienda pública (
-            <a href="/tienda" target="_blank" className="underline hover:text-white">
-              /tienda
+            <a href="/" target="_blank" className="underline hover:text-white">
+              /
             </a>
             ).
           </p>

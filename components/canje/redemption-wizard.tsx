@@ -415,20 +415,20 @@ export function RedemptionWizard({
 
                   <div className="mt-8 flex flex-col gap-2.5 sm:flex-row sm:justify-center">
                     <button
-                      onClick={() => router.push("/tienda/mis-compras")}
+                      onClick={() => router.push("/mis-compras")}
                       className="flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-violet-500 to-fuchsia-500 px-5 py-3 text-sm font-semibold transition hover:opacity-90"
                     >
                       <ShoppingBag size={15} />
                       Ver mis compras
                     </button>
                     <button
-                      onClick={() => router.push("/tienda")}
+                      onClick={() => router.push("/")}
                       className="rounded-2xl border border-white/10 bg-white/5 px-5 py-3 text-sm font-medium text-white/80 transition hover:bg-white/10"
                     >
                       Comprar otro juego
                     </button>
                     <button
-                      onClick={() => router.push("/tienda")}
+                      onClick={() => router.push("/")}
                       className="flex items-center justify-center gap-2 rounded-2xl px-5 py-3 text-sm text-white/50 transition hover:text-white"
                     >
                       <Home size={15} />
