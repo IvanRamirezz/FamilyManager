@@ -26,6 +26,7 @@ TELEGRAM_BOT_TOKEN=        # bot token from @BotFather
 TELEGRAM_CHAT_ID=          # chat/group ID where notifications are sent
 TELEGRAM_PAYMENT_NAME=     # account holder name shown in payment message
 TELEGRAM_PAYMENT_NUMBER=   # NU bank card/account number shown in payment message
+SESSION_SECRET=             # random 32+ byte secret signing customer session JWTs (lib/auth.ts) — generate with `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`
 ```
 
 ## Architecture
