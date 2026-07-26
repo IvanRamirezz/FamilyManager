@@ -9,8 +9,9 @@ export async function POST(req: NextRequest) {
   const password = typeof body?.password === "string" ? body.password : "";
   const confirmPassword = typeof body?.confirmPassword === "string" ? body.confirmPassword : "";
   const usuario = typeof body?.usuario === "string" ? body.usuario : "";
+  const telefono = typeof body?.telefono === "string" ? body.telefono : "";
 
-  const result = await registerUser({ email, password, confirmPassword, usuario });
+  const result = await registerUser({ email, password, confirmPassword, usuario, telefono });
 
   if (!result.ok) {
     return NextResponse.json({ ok: false, error: result.error }, { status: 400 });

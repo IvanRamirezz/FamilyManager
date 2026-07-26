@@ -17,15 +17,20 @@ export async function registerUser(input: {
   password: string;
   confirmPassword: string;
   usuario: string;
+  telefono: string;
 }): Promise<AuthResult> {
   const email = input.email.trim().toLowerCase();
   const usuario = input.usuario.trim();
+  const telefono = input.telefono.trim();
 
   if (!EMAIL_REGEX.test(email)) {
     return { ok: false, error: "Ingresa un correo válido." };
   }
   if (usuario === "") {
     return { ok: false, error: "Ingresa un nombre de usuario." };
+  }
+  if (telefono === "") {
+    return { ok: false, error: "Ingresa tu número de WhatsApp." };
   }
   if (input.password.length < 8) {
     return { ok: false, error: "La contraseña debe tener al menos 8 caracteres." };
@@ -52,7 +57,7 @@ export async function registerUser(input: {
 
   const { data: created, error: insertError } = await supabaseAdmin
     .from("users")
-    .insert({ email, password_hash: passwordHash, name: usuario })
+    .insert({ email, password_hash: passwordHash, name: usuario, telefono })
     .select("id")
     .single();
 

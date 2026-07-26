@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { TiendaNavbar } from "@/components/tienda/tienda-navbar";
 import { registerAction, type RegistroState } from "@/app/registro/actions";
 import type { Currency } from "@/lib/currency";
+import { COUNTRY_CODES } from "@/lib/country-codes";
 
 const initialState: RegistroState = null;
 
@@ -63,6 +64,39 @@ export function RegistroForm() {
                 className="w-full rounded-2xl border border-white/10 bg-white/10 px-4 py-3 text-white placeholder:text-white/30 outline-none focus:border-white/30"
                 placeholder="Cómo quieres que te llamemos"
               />
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-sm text-white/60" htmlFor="telefonoNumero">
+                Número de WhatsApp
+              </label>
+              <div className="flex gap-2">
+                <select
+                  id="telefonoPrefix"
+                  name="telefonoPrefix"
+                  defaultValue="+52"
+                  className="w-28 shrink-0 rounded-2xl border border-white/10 bg-white/10 px-3 py-3 text-sm text-white outline-none focus:border-white/30 [color-scheme:dark]"
+                >
+                  {COUNTRY_CODES.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.flag} {c.code}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  id="telefonoNumero"
+                  name="telefonoNumero"
+                  type="tel"
+                  required
+                  autoComplete="tel"
+                  className="min-w-0 flex-1 rounded-2xl border border-white/10 bg-white/10 px-4 py-3 text-white placeholder:text-white/30 outline-none focus:border-white/30"
+                  placeholder="Número sin lada"
+                />
+              </div>
+              <p className="text-xs text-white/40">
+                Solo lo usaremos para contactarte sobre tus compras. No lo compartimos con
+                nadie.
+              </p>
             </div>
 
             <div className="space-y-2">

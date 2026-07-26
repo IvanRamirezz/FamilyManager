@@ -66,6 +66,7 @@ interface CheckoutModalProps {
 export function CheckoutModal({ items, onClose, onOrderPlaced }: CheckoutModalProps) {
   const router = useRouter();
   const user = useSessionUser();
+  const hasStoredContact = Boolean(user?.name && user?.telefono);
   const [screen, setScreen] = useState<Screen>(() => (user ? "resumen" : "auth"));
   const [metodo, setMetodo] = useState<MetodoPago | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -80,6 +81,8 @@ export function CheckoutModal({ items, onClose, onOrderPlaced }: CheckoutModalPr
   const [authPassword, setAuthPassword] = useState("");
   const [authConfirmPassword, setAuthConfirmPassword] = useState("");
   const [authUsuario, setAuthUsuario] = useState("");
+  const [authTelefonoPrefix, setAuthTelefonoPrefix] = useState("+52");
+  const [authTelefono, setAuthTelefono] = useState("");
   const [authError, setAuthError] = useState("");
   const [authLoading, setAuthLoading] = useState(false);
 
@@ -96,6 +99,7 @@ export function CheckoutModal({ items, onClose, onOrderPlaced }: CheckoutModalPr
             password: authPassword,
             confirmPassword: authConfirmPassword,
             usuario: authUsuario,
+            telefono: `${authTelefonoPrefix}${authTelefono.replace(/\D/g, "")}`,
           };
 
     const res = await fetch(endpoint, {
@@ -115,7 +119,9 @@ export function CheckoutModal({ items, onClose, onOrderPlaced }: CheckoutModalPr
     router.refresh();
   };
 
-  const puedeConfirmar = Boolean(metodo) && nombre.trim() !== "" && telefono.trim() !== "";
+  const puedeConfirmar =
+    Boolean(metodo) &&
+    (hasStoredContact || (nombre.trim() !== "" && telefono.trim() !== ""));
 
   const total = items.reduce((sum, i) => sum + i.game.precio * i.qty, 0);
 
@@ -150,10 +156,12 @@ export function CheckoutModal({ items, onClose, onOrderPlaced }: CheckoutModalPr
     if (!puedeConfirmar || !metodo) return;
     setPlacingOrder(true);
 
-    const contacto = {
-      nombre: nombre.trim(),
-      telefono: `${telefonoPrefix}${telefono.replace(/\D/g, "")}`,
-    };
+    const contacto = hasStoredContact
+      ? { nombre: user!.name!, telefono: user!.telefono! }
+      : {
+          nombre: nombre.trim(),
+          telefono: `${telefonoPrefix}${telefono.replace(/\D/g, "")}`,
+        };
 
     const userId = await getSessionUserId();
 
@@ -246,6 +254,36 @@ export function CheckoutModal({ items, onClose, onOrderPlaced }: CheckoutModalPr
                 />
               )}
 
+              {authMode === "registro" && (
+                <div className="flex gap-2">
+                  <select
+                    value={authTelefonoPrefix}
+                    onChange={(e) => setAuthTelefonoPrefix(e.target.value)}
+                    className="w-24 shrink-0 rounded-2xl border border-white/10 bg-white/5 px-2 py-3 text-sm text-white outline-none focus:border-white/30 [color-scheme:dark]"
+                  >
+                    {COUNTRY_CODES.map((c) => (
+                      <option key={c.code} value={c.code}>
+                        {c.flag} {c.code}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    value={authTelefono}
+                    onChange={(e) => setAuthTelefono(e.target.value)}
+                    type="tel"
+                    placeholder="Número de WhatsApp"
+                    className="min-w-0 flex-1 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-white/30 outline-none focus:border-white/30"
+                  />
+                </div>
+              )}
+
+              {authMode === "registro" && (
+                <p className="text-xs text-white/40">
+                  Solo lo usaremos para contactarte sobre tus compras. No lo compartimos
+                  con nadie.
+                </p>
+              )}
+
               <input
                 value={authPassword}
                 onChange={(e) => setAuthPassword(e.target.value)}
@@ -328,38 +366,42 @@ export function CheckoutModal({ items, onClose, onOrderPlaced }: CheckoutModalPr
               <span className="text-lg font-semibold">{formatPrice(total, "MXN")}</span>
             </div>
 
-            <p className="mt-6 mb-3 text-xs font-semibold uppercase tracking-wide text-white/40">
-              Tus datos de contacto
-            </p>
-            <div className="space-y-3">
-              <input
-                value={nombre}
-                onChange={(e) => setNombre(e.target.value)}
-                type="text"
-                placeholder="Tu nombre"
-                className="w-full rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-white/30 outline-none focus:border-white/30"
-              />
-              <div className="flex gap-2">
-                <select
-                  value={telefonoPrefix}
-                  onChange={(e) => setTelefonoPrefix(e.target.value)}
-                  className="w-28 shrink-0 rounded-2xl border border-white/10 bg-white/5 px-3 py-3 text-sm text-white outline-none focus:border-white/30 [color-scheme:dark]"
-                >
-                  {COUNTRY_CODES.map((c) => (
-                    <option key={c.code} value={c.code}>
-                      {c.flag} {c.code}
-                    </option>
-                  ))}
-                </select>
-                <input
-                  value={telefono}
-                  onChange={(e) => setTelefono(e.target.value)}
-                  type="tel"
-                  placeholder="Número de WhatsApp"
-                  className="min-w-0 flex-1 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-white/30 outline-none focus:border-white/30"
-                />
-              </div>
-            </div>
+            {!hasStoredContact && (
+              <>
+                <p className="mt-6 mb-3 text-xs font-semibold uppercase tracking-wide text-white/40">
+                  Tus datos de contacto
+                </p>
+                <div className="space-y-3">
+                  <input
+                    value={nombre}
+                    onChange={(e) => setNombre(e.target.value)}
+                    type="text"
+                    placeholder="Tu nombre"
+                    className="w-full rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-white/30 outline-none focus:border-white/30"
+                  />
+                  <div className="flex gap-2">
+                    <select
+                      value={telefonoPrefix}
+                      onChange={(e) => setTelefonoPrefix(e.target.value)}
+                      className="w-28 shrink-0 rounded-2xl border border-white/10 bg-white/5 px-3 py-3 text-sm text-white outline-none focus:border-white/30 [color-scheme:dark]"
+                    >
+                      {COUNTRY_CODES.map((c) => (
+                        <option key={c.code} value={c.code}>
+                          {c.flag} {c.code}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      value={telefono}
+                      onChange={(e) => setTelefono(e.target.value)}
+                      type="tel"
+                      placeholder="Número de WhatsApp"
+                      className="min-w-0 flex-1 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-white/30 outline-none focus:border-white/30"
+                    />
+                  </div>
+                </div>
+              </>
+            )}
 
             <p className="mt-6 mb-3 text-xs font-semibold uppercase tracking-wide text-white/40">
               Método de pago
