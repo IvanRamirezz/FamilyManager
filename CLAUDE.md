@@ -45,8 +45,11 @@ Admin dashboard (single page, Spanish UI) for managing Nintendo Online family gr
 |------|--------|---------|
 | `/` | Auth-gated | Admin dashboard; holds `View` state (`"Dashboard"` \| `"Grupos"` \| `"Solicitudes"` \| `"Juegos"`), passes `activeView`/`onNavigate` to `<Sidebar>`. No sub-URL routing. |
 | `/login` | Public | Supabase email+password login; redirects to `/` on success. The root `app/page.tsx` checks `supabase.auth.getSession()` on mount and redirects to `/login` if unauthenticated. |
+| `/registro` | Public | Customer sign-up (email/password/usuario). Redirects to `/cuenta` if already logged in or on success. |
+| `/ingresar` | Public | Customer login. Honors `?redirect=` (validated as a safe relative path) to send the buyer back where they came from — e.g. `/ingresar?redirect=/tienda/mis-compras`. |
+| `/cuenta` | Auth-gated (customer session) | Minimal account page: email, "Ver mis compras", "Cerrar sesión". Redirects to `/ingresar?redirect=/cuenta` if not logged in. |
 | `/tienda` | Public | Digital game-code storefront (own navbar, no admin `Sidebar`). Catalog is read from the `juegos` table; cart is local React state; checkout → payment confirmation → redemption is a real flow backed by Supabase + Telegram (see "Checkout & redemption flow" below), not just a UI mock. |
-| `/tienda/mis-compras` | Public | Lists the buyer's orders (real rows in Supabase `compras`, looked up by a list of ids kept in `localStorage`) with access to each paid game's redemption wizard. No buyer login — "which orders are mine" is purely client-side, only the order data/status itself is real. |
+| `/tienda/mis-compras` | Auth-gated (customer session) | Lists the buyer's orders (real rows in Supabase `compras`, looked up by the customer's `user_id`) with access to each paid game's redemption wizard. Requires customer login. Redirects to `/ingresar?redirect=/tienda/mis-compras` if not logged in. |
 | `/tienda/online` | Public | Customer sign-up form (fields are a hardcoded `DEFAULT_FIELDS` array, shared via `components/solicitud/solicitud-form.tsx`) behind the same `<TiendaNavbar>` as the rest of `/tienda`. This is the "Nintendo Switch Online" nav link's target — a real page, not a modal. Replaced the old standalone `/solicitud` route, which has been removed; `components/dashboard/form-link-card.tsx` now points here. |
 | `/referidos` | Public | Static referral landing page (Pixelify Sans font, "Quiet Place" branding). No DB access; referral link and stats are client-state only (prototype). |
 
