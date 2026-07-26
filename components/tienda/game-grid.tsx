@@ -8,10 +8,11 @@ interface GameGridProps {
   games: Juego[];
   addedId: string | null;
   onAdd: (game: Juego) => void;
+  onViewDetail: (game: Juego) => void;
   currency: Currency;
 }
 
-export function GameGrid({ games, addedId, onAdd, currency }: GameGridProps) {
+export function GameGrid({ games, addedId, onAdd, onViewDetail, currency }: GameGridProps) {
   if (games.length === 0) {
     return (
       <p className="py-16 text-center text-white/30">
@@ -28,6 +29,7 @@ export function GameGrid({ games, addedId, onAdd, currency }: GameGridProps) {
           game={game}
           isAdded={addedId === game.id}
           onAdd={onAdd}
+          onViewDetail={onViewDetail}
           currency={currency}
         />
       ))}

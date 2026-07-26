@@ -14,10 +14,11 @@ interface GameCardProps {
   game: Juego;
   isAdded: boolean;
   onAdd: (game: Juego) => void;
+  onViewDetail: (game: Juego) => void;
   currency: Currency;
 }
 
-export function GameCard({ game, isAdded, onAdd, currency }: GameCardProps) {
+export function GameCard({ game, isAdded, onAdd, onViewDetail, currency }: GameCardProps) {
   const hasDiscount =
     game.precio_original != null && game.precio_original > game.precio;
   const discountPct = hasDiscount
@@ -28,7 +29,8 @@ export function GameCard({ game, isAdded, onAdd, currency }: GameCardProps) {
 
   return (
     <motion.div
-      className="overflow-hidden rounded-2xl border border-white/10 bg-white/5"
+      onClick={() => onViewDetail(game)}
+      className="cursor-pointer overflow-hidden rounded-2xl border border-white/10 bg-white/5"
       whileHover={{
         scale: 1.03,
         boxShadow: "0 14px 32px -8px rgba(168,85,247,0.45)",
@@ -82,7 +84,10 @@ export function GameCard({ game, isAdded, onAdd, currency }: GameCardProps) {
         </div>
 
         <button
-          onClick={() => onAdd(game)}
+          onClick={(e) => {
+            e.stopPropagation();
+            onAdd(game);
+          }}
           className={`mt-3 flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold transition ${
             isAdded
               ? "bg-emerald-500 text-white"

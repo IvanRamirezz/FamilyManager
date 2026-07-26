@@ -9,6 +9,7 @@ import { CategoryFilters } from "@/components/tienda/category-filters";
 import { GameGrid } from "@/components/tienda/game-grid";
 import { CartDrawer, type CartItem } from "@/components/tienda/cart-drawer";
 import { CheckoutModal } from "@/components/tienda/checkout-modal";
+import { GameDetailModal } from "@/components/tienda/game-detail-modal";
 import type { Juego } from "@/components/tienda/types";
 import type { Currency } from "@/lib/currency";
 
@@ -21,6 +22,8 @@ export default function TiendaPage() {
   const [addedId, setAddedId] = useState<string | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [buyNowItem, setBuyNowItem] = useState<CartItem | null>(null);
+  const [detailGame, setDetailGame] = useState<Juego | null>(null);
   const [currency, setCurrency] = useState<Currency>("MXN");
 
   useEffect(() => {
@@ -64,6 +67,26 @@ export default function TiendaPage() {
     setCart((prev) => ({ ...prev, [game.id]: (prev[game.id] ?? 0) + 1 }));
     setAddedId(game.id);
     setTimeout(() => setAddedId(null), 1200);
+  };
+
+  const handleAddFromDetail = (game: Juego) => {
+    addToCart(game);
+    setDetailGame(null);
+  };
+
+  const handleBuyNow = (game: Juego) => {
+    setDetailGame(null);
+    setBuyNowItem({ game, qty: 1 });
+    setCheckoutOpen(true);
+  };
+
+  const closeCheckout = () => {
+    setCheckoutOpen(false);
+    setBuyNowItem(null);
+  };
+
+  const handleOrderPlaced = () => {
+    if (!buyNowItem) setCart({});
   };
 
   const increaseQty = (gameId: string) =>
@@ -121,7 +144,13 @@ export default function TiendaPage() {
             Aún no hay juegos cargados en la tabla &quot;juegos&quot;.
           </p>
         ) : (
-          <GameGrid games={filteredGames} addedId={addedId} onAdd={addToCart} currency={currency} />
+          <GameGrid
+            games={filteredGames}
+            addedId={addedId}
+            onAdd={addToCart}
+            onViewDetail={setDetailGame}
+            currency={currency}
+          />
         )}
       </div>
 
@@ -139,11 +168,22 @@ export default function TiendaPage() {
         currency={currency}
       />
 
+      {detailGame && (
+        <GameDetailModal
+          game={detailGame}
+          currency={currency}
+          isAdded={addedId === detailGame.id}
+          onAdd={handleAddFromDetail}
+          onBuyNow={handleBuyNow}
+          onClose={() => setDetailGame(null)}
+        />
+      )}
+
       {checkoutOpen && (
         <CheckoutModal
-          items={cartItems}
-          onClose={() => setCheckoutOpen(false)}
-          onOrderPlaced={() => setCart({})}
+          items={buyNowItem ? [buyNowItem] : cartItems}
+          onClose={closeCheckout}
+          onOrderPlaced={handleOrderPlaced}
         />
       )}
     </main>
