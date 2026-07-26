@@ -125,7 +125,8 @@ export async function crearCompra(
   items: ItemCompraInput[],
   metodoPago: MetodoPago,
   total: number,
-  contacto: { nombre: string; telefono: string }
+  contacto: { nombre: string; telefono: string },
+  userId: string | null
 ): Promise<Compra | null> {
   const { data: compraRow, error } = await supabase
     .from("compras")
@@ -135,6 +136,7 @@ export async function crearCompra(
       estado: "pendiente_confirmacion",
       contacto_nombre: contacto.nombre,
       contacto_telefono: contacto.telefono,
+      user_id: userId,
     })
     .select()
     .single();
@@ -189,6 +191,20 @@ export async function getMisCompras(): Promise<Compra[]> {
     .from("compras")
     .select("*, items_compra(*)")
     .in("id", ids)
+    .order("created_at", { ascending: false });
+
+  if (error || !data) {
+    if (error) console.error(error);
+    return [];
+  }
+  return (data as CompraRow[]).map(mapCompraRow);
+}
+
+export async function getComprasByUserId(userId: string): Promise<Compra[]> {
+  const { data, error } = await supabase
+    .from("compras")
+    .select("*, items_compra(*)")
+    .eq("user_id", userId)
     .order("created_at", { ascending: false });
 
   if (error || !data) {
