@@ -155,6 +155,10 @@ export function SolicitudForm() {
           ¡Bienvenid@! 🎮 Completa este formulario para solicitar un lugar en uno de nuestros grupos familiares.
         </p>
 
+        <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs text-white/70">
+          📅 Duración: 1 año
+        </div>
+
         {/* Steps row */}
         <div className="mt-4 grid grid-cols-3 gap-2 text-center text-xs text-white/70">
           <div className="rounded-2xl border border-white/10 bg-white/5 px-2 py-2.5">

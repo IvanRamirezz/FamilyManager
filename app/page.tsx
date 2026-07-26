@@ -10,6 +10,7 @@ import { GameGrid } from "@/components/tienda/game-grid";
 import { CartDrawer, type CartItem } from "@/components/tienda/cart-drawer";
 import { CheckoutModal } from "@/components/tienda/checkout-modal";
 import { GameDetailModal } from "@/components/tienda/game-detail-modal";
+import { OnlineSubscriptionCard } from "@/components/tienda/online-subscription-card";
 import type { Juego } from "@/components/tienda/types";
 import type { Currency } from "@/lib/currency";
 
@@ -139,10 +140,6 @@ export default function TiendaPage() {
 
         {loading ? (
           <p className="py-16 text-center text-white/30">Cargando catálogo…</p>
-        ) : games.length === 0 ? (
-          <p className="py-16 text-center text-white/30">
-            Aún no hay juegos cargados en la tabla &quot;juegos&quot;.
-          </p>
         ) : (
           <GameGrid
             games={filteredGames}
@@ -150,6 +147,11 @@ export default function TiendaPage() {
             onAdd={addToCart}
             onViewDetail={setDetailGame}
             currency={currency}
+            leadingItem={
+              category === "Todos" && !search.trim() ? (
+                <OnlineSubscriptionCard />
+              ) : undefined
+            }
           />
         )}
       </div>

@@ -10,10 +10,18 @@ interface GameGridProps {
   onAdd: (game: Juego) => void;
   onViewDetail: (game: Juego) => void;
   currency: Currency;
+  leadingItem?: React.ReactNode;
 }
 
-export function GameGrid({ games, addedId, onAdd, onViewDetail, currency }: GameGridProps) {
-  if (games.length === 0) {
+export function GameGrid({
+  games,
+  addedId,
+  onAdd,
+  onViewDetail,
+  currency,
+  leadingItem,
+}: GameGridProps) {
+  if (games.length === 0 && !leadingItem) {
     return (
       <p className="py-16 text-center text-white/30">
         No hay juegos que coincidan con tu búsqueda.
@@ -23,6 +31,7 @@ export function GameGrid({ games, addedId, onAdd, onViewDetail, currency }: Game
 
   return (
     <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-5">
+      {leadingItem}
       {games.map((game) => (
         <GameCard
           key={game.id}

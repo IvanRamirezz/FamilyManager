@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { Search, ShoppingCart, UserPlus, Menu, X, User } from "lucide-react";
+import { Search, ShoppingCart, Menu, X, User } from "lucide-react";
 
 import logoImg from "@/app/images/Logo.png";
 import type { Currency } from "@/lib/currency";
@@ -60,13 +60,6 @@ export function TiendaNavbar({
             </Link>
             <Link href="/mis-compras" className={navLinkClass(isMisCompras)}>
               Mis compras
-            </Link>
-            <Link
-              href="/online"
-              className={`flex items-center gap-1.5 ${navLinkClass(isOnline)}`}
-            >
-              <UserPlus size={14} />
-              Nintendo Switch Online
             </Link>
           </nav>
 
@@ -178,14 +171,6 @@ export function TiendaNavbar({
                 className={navLinkClass(isMisCompras)}
               >
                 Mis compras
-              </Link>
-              <Link
-                href="/online"
-                onClick={() => setMobileOpen(false)}
-                className={`flex items-center gap-1.5 ${navLinkClass(isOnline)}`}
-              >
-                <UserPlus size={14} />
-                Nintendo Switch Online
               </Link>
             </nav>
 
