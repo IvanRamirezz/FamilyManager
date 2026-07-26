@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   X,
   Building2,
@@ -20,6 +21,8 @@ import { RedemptionWizardModal } from "@/components/canje/redemption-wizard-moda
 import { formatPrice } from "@/lib/currency";
 import { SUPPORT_WHATSAPP } from "@/lib/support";
 import { COUNTRY_CODES } from "@/lib/country-codes";
+import { useSessionUser } from "@/lib/session-context";
+import { getSessionUserId } from "@/lib/session-actions";
 import {
   crearCompra,
   getCompra,
@@ -29,7 +32,7 @@ import {
   type MetodoPago,
 } from "@/lib/compras";
 
-type Screen = "resumen" | "pendiente" | "confirmado" | "rechazada";
+type Screen = "auth" | "resumen" | "pendiente" | "confirmado" | "rechazada";
 
 const METODOS: { id: MetodoPago; label: string; icon: typeof Building2 }[] = [
   { id: "transferencia", label: "Transferencia bancaria", icon: Building2 },
@@ -61,7 +64,9 @@ interface CheckoutModalProps {
 }
 
 export function CheckoutModal({ items, onClose, onOrderPlaced }: CheckoutModalProps) {
-  const [screen, setScreen] = useState<Screen>("resumen");
+  const router = useRouter();
+  const user = useSessionUser();
+  const [screen, setScreen] = useState<Screen>(() => (user ? "resumen" : "auth"));
   const [metodo, setMetodo] = useState<MetodoPago | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [compra, setCompra] = useState<Compra | null>(null);
@@ -70,6 +75,45 @@ export function CheckoutModal({ items, onClose, onOrderPlaced }: CheckoutModalPr
   const [nombre, setNombre] = useState("");
   const [telefonoPrefix, setTelefonoPrefix] = useState("+52");
   const [telefono, setTelefono] = useState("");
+  const [authMode, setAuthMode] = useState<"login" | "registro">("login");
+  const [authEmail, setAuthEmail] = useState("");
+  const [authPassword, setAuthPassword] = useState("");
+  const [authConfirmPassword, setAuthConfirmPassword] = useState("");
+  const [authUsuario, setAuthUsuario] = useState("");
+  const [authError, setAuthError] = useState("");
+  const [authLoading, setAuthLoading] = useState(false);
+
+  const handleAuthSubmit = async () => {
+    setAuthError("");
+    setAuthLoading(true);
+
+    const endpoint = authMode === "login" ? "/api/auth/ingresar" : "/api/auth/registro";
+    const body =
+      authMode === "login"
+        ? { email: authEmail, password: authPassword }
+        : {
+            email: authEmail,
+            password: authPassword,
+            confirmPassword: authConfirmPassword,
+            usuario: authUsuario,
+          };
+
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json();
+    setAuthLoading(false);
+
+    if (!data.ok) {
+      setAuthError(data.error ?? "No se pudo continuar. Intenta de nuevo.");
+      return;
+    }
+
+    setScreen("resumen");
+    router.refresh();
+  };
 
   const puedeConfirmar = Boolean(metodo) && nombre.trim() !== "" && telefono.trim() !== "";
 
@@ -111,6 +155,8 @@ export function CheckoutModal({ items, onClose, onOrderPlaced }: CheckoutModalPr
       telefono: `${telefonoPrefix}${telefono.replace(/\D/g, "")}`,
     };
 
+    const userId = await getSessionUserId();
+
     const nueva = await crearCompra(
       items.map((i) => ({
         juegoId: i.game.id,
@@ -124,7 +170,8 @@ export function CheckoutModal({ items, onClose, onOrderPlaced }: CheckoutModalPr
       })),
       metodo,
       total,
-      contacto
+      contacto,
+      userId
     );
 
     setPlacingOrder(false);
@@ -163,6 +210,79 @@ export function CheckoutModal({ items, onClose, onOrderPlaced }: CheckoutModalPr
         >
           <X size={18} />
         </button>
+
+        {screen === "auth" && (
+          <>
+            <h2 className="text-xl font-bold sm:text-2xl">
+              {authMode === "login" ? "Inicia sesión para continuar" : "Crea tu cuenta para continuar"}
+            </h2>
+            <p className="mt-1 text-sm text-white/50">
+              Necesitas una cuenta para completar tu compra y ver tus códigos después.
+            </p>
+
+            <div className="mt-6 space-y-3">
+              <input
+                value={authEmail}
+                onChange={(e) => setAuthEmail(e.target.value)}
+                type="email"
+                placeholder="Correo electrónico"
+                className="w-full rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-white/30 outline-none focus:border-white/30"
+              />
+
+              {authMode === "registro" && (
+                <input
+                  value={authUsuario}
+                  onChange={(e) => setAuthUsuario(e.target.value)}
+                  type="text"
+                  placeholder="Usuario"
+                  className="w-full rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-white/30 outline-none focus:border-white/30"
+                />
+              )}
+
+              <input
+                value={authPassword}
+                onChange={(e) => setAuthPassword(e.target.value)}
+                type="password"
+                placeholder="Contraseña"
+                className="w-full rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-white/30 outline-none focus:border-white/30"
+              />
+
+              {authMode === "registro" && (
+                <input
+                  value={authConfirmPassword}
+                  onChange={(e) => setAuthConfirmPassword(e.target.value)}
+                  type="password"
+                  placeholder="Confirmar contraseña"
+                  className="w-full rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-white/30 outline-none focus:border-white/30"
+                />
+              )}
+            </div>
+
+            {authError && <p className="mt-3 text-sm text-red-400">{authError}</p>}
+
+            <button
+              onClick={handleAuthSubmit}
+              disabled={authLoading}
+              className="mt-4 w-full rounded-2xl bg-gradient-to-r from-violet-500 to-fuchsia-500 py-3.5 text-sm font-semibold transition hover:opacity-90 disabled:opacity-40"
+            >
+              {authLoading
+                ? "Un momento…"
+                : authMode === "login"
+                  ? "Iniciar sesión"
+                  : "Crear cuenta"}
+            </button>
+
+            <button
+              onClick={() => {
+                setAuthMode(authMode === "login" ? "registro" : "login");
+                setAuthError("");
+              }}
+              className="mt-3 w-full text-center text-xs text-white/50 underline"
+            >
+              {authMode === "login" ? "¿No tienes cuenta? Crea una" : "¿Ya tienes cuenta? Inicia sesión"}
+            </button>
+          </>
+        )}
 
         {screen === "resumen" && (
           <>
