@@ -70,29 +70,28 @@ export function GameCard({ game, isAdded, onAdd, currency }: GameCardProps) {
         </p>
         <h3 className="mt-1 truncate font-semibold text-white">{game.nombre}</h3>
 
-        <div className="mt-3 flex items-center justify-between">
-          <div className="flex items-baseline gap-2">
-            <span className="font-semibold text-white">
-              {formatPrice(game.precio, currency)}
+        <div className="mt-3 flex items-baseline gap-2">
+          <span className="font-semibold text-white">
+            {formatPrice(game.precio, currency)}
+          </span>
+          {hasDiscount && (
+            <span className="text-xs text-white/40 line-through">
+              {formatPrice(game.precio_original!, currency)}
             </span>
-            {hasDiscount && (
-              <span className="text-xs text-white/40 line-through">
-                {formatPrice(game.precio_original!, currency)}
-              </span>
-            )}
-          </div>
-
-          <button
-            onClick={() => onAdd(game)}
-            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition ${
-              isAdded
-                ? "bg-emerald-500 text-white"
-                : "bg-gradient-to-r from-violet-400 to-fuchsia-400 text-[#1a0f2e] hover:opacity-90"
-            }`}
-          >
-            {isAdded ? <Check size={16} /> : <Plus size={16} />}
-          </button>
+          )}
         </div>
+
+        <button
+          onClick={() => onAdd(game)}
+          className={`mt-3 flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold transition ${
+            isAdded
+              ? "bg-emerald-500 text-white"
+              : "bg-gradient-to-r from-violet-400 to-fuchsia-400 text-[#1a0f2e] hover:opacity-90 hover:shadow-lg hover:shadow-fuchsia-500/30"
+          }`}
+        >
+          {isAdded ? <Check size={14} /> : <Plus size={14} />}
+          {isAdded ? "Agregado" : "Agregar al carrito"}
+        </button>
       </div>
     </motion.div>
   );
