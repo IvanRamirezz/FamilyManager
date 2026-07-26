@@ -67,6 +67,7 @@ export type SessionUser = {
   email: string;
   name: string | null;
   telefono: string | null;
+  codigoAmigo: string | null;
 };
 
 export const getSession = cache(async (): Promise<SessionUser | null> => {
@@ -79,7 +80,7 @@ export const getSession = cache(async (): Promise<SessionUser | null> => {
 
   const { data, error } = await supabaseAdmin
     .from("users")
-    .select("id, email, name, telefono")
+    .select("id, email, name, telefono, codigoAmigo:codigo_amigo")
     .eq("id", verified.userId)
     .maybeSingle();
 

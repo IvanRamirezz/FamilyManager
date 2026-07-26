@@ -7,5 +7,11 @@ export default async function CuentaPage() {
   const user = await getSession();
   if (!user) redirect("/ingresar?redirect=/cuenta");
 
-  return <CuentaClient email={user.email} />;
+  return (
+    <CuentaClient
+      email={user.email}
+      name={user.name}
+      codigoAmigo={user.codigoAmigo}
+    />
+  );
 }
