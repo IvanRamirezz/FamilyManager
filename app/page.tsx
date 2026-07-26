@@ -6,6 +6,7 @@ import { supabase } from "@/lib/supabase";
 import { TiendaNavbar } from "@/components/tienda/tienda-navbar";
 import { HeroBanner } from "@/components/tienda/hero-banner";
 import { CategoryFilters } from "@/components/tienda/category-filters";
+import { SortSelect, type SortOrder } from "@/components/tienda/sort-select";
 import { GameGrid } from "@/components/tienda/game-grid";
 import { CartDrawer, type CartItem } from "@/components/tienda/cart-drawer";
 import { CheckoutModal } from "@/components/tienda/checkout-modal";
@@ -19,6 +20,7 @@ export default function TiendaPage() {
   const [loading, setLoading] = useState(true);
   const [category, setCategory] = useState("Todos");
   const [search, setSearch] = useState("");
+  const [sortOrder, setSortOrder] = useState<SortOrder>("none");
   const [cart, setCart] = useState<Record<string, number>>({});
   const [addedId, setAddedId] = useState<string | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
@@ -42,12 +44,17 @@ export default function TiendaPage() {
 
   const filteredGames = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return games.filter((g) => {
+    const filtered = games.filter((g) => {
       const matchesCategory = category === "Todos" || g.categoria === category;
       const matchesSearch = !q || g.nombre.toLowerCase().includes(q);
       return matchesCategory && matchesSearch;
     });
-  }, [games, category, search]);
+
+    if (sortOrder === "none") return filtered;
+    return [...filtered].sort((a, b) =>
+      sortOrder === "asc" ? a.precio - b.precio : b.precio - a.precio
+    );
+  }, [games, category, search, sortOrder]);
 
   const featuredGame = games.find((g) => g.destacado) ?? games[0];
 
@@ -127,8 +134,9 @@ export default function TiendaPage() {
           </div>
         )}
 
-        <div className="mb-6">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <CategoryFilters active={category} onChange={setCategory} />
+          <SortSelect value={sortOrder} onChange={setSortOrder} />
         </div>
 
         <div className="mb-4 flex items-center justify-between">
