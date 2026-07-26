@@ -4,7 +4,15 @@ import { useRouter } from "next/navigation";
 import { UserPlus, ArrowRight } from "lucide-react";
 import { motion } from "framer-motion";
 
-export function OnlineSubscriptionCard() {
+import { formatPrice, type Currency } from "@/lib/currency";
+
+const PRECIO_MXN = 260;
+
+interface OnlineSubscriptionCardProps {
+  currency: Currency;
+}
+
+export function OnlineSubscriptionCard({ currency }: OnlineSubscriptionCardProps) {
   const router = useRouter();
 
   return (
@@ -35,9 +43,12 @@ export function OnlineSubscriptionCard() {
           Nintendo Switch Online + Paquete de Expansión
         </h3>
 
-        <div className="mt-3 flex items-center gap-2 text-sm text-white/60">
-          <span>Duración: 1 año</span>
+        <div className="mt-3 flex items-baseline gap-2">
+          <span className="font-semibold text-white">
+            {formatPrice(PRECIO_MXN, currency)}
+          </span>
         </div>
+        <p className="mt-1 text-xs text-white/50">Duración: 1 año</p>
 
         <div className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-400 to-fuchsia-400 py-2 text-xs font-semibold text-[#1a0f2e] transition hover:opacity-90">
           Solicitar acceso

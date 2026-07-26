@@ -149,7 +149,7 @@ export default function TiendaPage() {
             currency={currency}
             leadingItem={
               category === "Todos" && !search.trim() ? (
-                <OnlineSubscriptionCard />
+                <OnlineSubscriptionCard currency={currency} />
               ) : undefined
             }
           />
