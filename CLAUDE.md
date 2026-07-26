@@ -31,7 +31,7 @@ SESSION_SECRET=             # random 32+ byte secret signing customer session JW
 
 ## Architecture
 
-Admin dashboard (single page, Spanish UI) for managing Nintendo Online family groups sold commercially.
+Storefront + admin dashboard (Spanish UI) for a digital game-code/Nintendo Online family group business. The public storefront lives at `/`; the single-page admin dashboard (for managing Nintendo Online family groups) lives at `/PANEL_SECRETO`.
 
 **Stack:** Next.js 16 + React 19, Tailwind CSS v4 (`@tailwindcss/postcss`), Supabase (client-side only via `@supabase/supabase-js`), shadcn/ui (`base-nova` style), `lucide-react` icons, Manrope font, `tesseract.js` (client-side OCR for screenshot import). Next.js 16 has breaking changes vs prior versions — per `AGENTS.md`, read `node_modules/next/dist/docs/` before adding new Next.js-specific code.
 
@@ -43,14 +43,14 @@ Admin dashboard (single page, Spanish UI) for managing Nintendo Online family gr
 
 | Path | Access | Purpose |
 |------|--------|---------|
-| `/` | Auth-gated | Admin dashboard; holds `View` state (`"Dashboard"` \| `"Grupos"` \| `"Solicitudes"` \| `"Juegos"`), passes `activeView`/`onNavigate` to `<Sidebar>`. No sub-URL routing. |
-| `/login` | Public | Supabase email+password login; redirects to `/` on success. The root `app/page.tsx` checks `supabase.auth.getSession()` on mount and redirects to `/login` if unauthenticated. |
+| `/` | Public | Digital game-code storefront (own navbar, no admin `Sidebar`). Catalog is read from the `juegos` table; cart is local React state; checkout → payment confirmation → redemption is a real flow backed by Supabase + Telegram (see "Checkout & redemption flow" below), not just a UI mock. Moved here from `/tienda`; a permanent redirect from `/tienda` to `/` lives in `next.config.ts`. |
+| `/PANEL_SECRETO` | Auth-gated | Admin dashboard; holds `View` state (`"Dashboard"` \| `"Grupos"` \| `"Solicitudes"` \| `"Juegos"`), passes `activeView`/`onNavigate` to `<Sidebar>`. No sub-URL routing. Moved here from `/`; noindex'd via metadata (not `robots.txt`, to avoid publicly revealing the path) — rename the folder to your own secret name before deploying. |
+| `/login` | Public | Supabase email+password login for the admin panel; redirects to `/PANEL_SECRETO` on success. `app/PANEL_SECRETO/page.tsx` checks `supabase.auth.getSession()` on mount and redirects to `/login` if unauthenticated. Entirely separate from the customer session below (Supabase Auth vs. a custom JWT cookie). |
 | `/registro` | Public | Customer sign-up (email/password/usuario). Redirects to `/cuenta` if already logged in or on success. |
-| `/ingresar` | Public | Customer login. Honors `?redirect=` (validated as a safe relative path) to send the buyer back where they came from — e.g. `/ingresar?redirect=/tienda/mis-compras`. |
+| `/ingresar` | Public | Customer login. Honors `?redirect=` (validated as a safe relative path) to send the buyer back where they came from — e.g. `/ingresar?redirect=/mis-compras`. |
 | `/cuenta` | Auth-gated (customer session) | Minimal account page: email, "Ver mis compras", "Cerrar sesión". Redirects to `/ingresar?redirect=/cuenta` if not logged in. |
-| `/tienda` | Public | Digital game-code storefront (own navbar, no admin `Sidebar`). Catalog is read from the `juegos` table; cart is local React state; checkout → payment confirmation → redemption is a real flow backed by Supabase + Telegram (see "Checkout & redemption flow" below), not just a UI mock. |
-| `/tienda/mis-compras` | Auth-gated (customer session) | Lists the buyer's orders (real rows in Supabase `compras`, looked up by the customer's `user_id`) with access to each paid game's redemption wizard. Requires customer login. Redirects to `/ingresar?redirect=/tienda/mis-compras` if not logged in. |
-| `/tienda/online` | Public | Customer sign-up form (fields are a hardcoded `DEFAULT_FIELDS` array, shared via `components/solicitud/solicitud-form.tsx`) behind the same `<TiendaNavbar>` as the rest of `/tienda`. This is the "Nintendo Switch Online" nav link's target — a real page, not a modal. Replaced the old standalone `/solicitud` route, which has been removed; `components/dashboard/form-link-card.tsx` now points here. |
+| `/mis-compras` | Auth-gated (customer session) | Lists the buyer's orders (real rows in Supabase `compras`, looked up by the customer's `user_id`) with access to each paid game's redemption wizard. Redirects to `/ingresar?redirect=/mis-compras` if not logged in. Moved here from `/tienda/mis-compras`, and from a `localStorage`-id-list lookup to a real account. |
+| `/online` | Public | Customer sign-up form (fields are a hardcoded `DEFAULT_FIELDS` array, shared via `components/solicitud/solicitud-form.tsx`) behind the same `<TiendaNavbar>` as the rest of the storefront. This is the "Nintendo Switch Online" nav link's target — a real page, not a modal. Moved here from `/tienda/online`, which itself replaced the old standalone `/solicitud` route; `components/dashboard/form-link-card.tsx` points here. |
 | `/referidos` | Public | Static referral landing page (Pixelify Sans font, "Quiet Place" branding). No DB access; referral link and stats are client-state only (prototype). |
 
 ### Telegram integration
