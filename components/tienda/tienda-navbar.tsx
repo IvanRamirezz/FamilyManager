@@ -5,9 +5,12 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { Search, ShoppingCart, UserPlus, Menu, X } from "lucide-react";
+import { LogIn, LogOut } from "lucide-react";
 
 import logoImg from "@/app/images/Logo.png";
 import type { Currency } from "@/lib/currency";
+import { useSessionUser } from "@/lib/session-context";
+import { logoutAction } from "@/app/actions/logout";
 
 interface TiendaNavbarProps {
   search: string;
@@ -27,6 +30,10 @@ export function TiendaNavbar({
   onCurrencyChange,
 }: TiendaNavbarProps) {
   const pathname = usePathname();
+  const user = useSessionUser();
+  const isCuenta = pathname?.startsWith("/cuenta");
+  const isIngresar = pathname?.startsWith("/ingresar");
+  const loginHref = `/ingresar?redirect=${encodeURIComponent(pathname ?? "/")}`;
   const isMisCompras = pathname?.startsWith("/mis-compras");
   const isOnline = pathname?.startsWith("/online");
   const isTienda = !isMisCompras && !isOnline;
@@ -62,6 +69,28 @@ export function TiendaNavbar({
               <UserPlus size={14} />
               Nintendo Switch Online
             </Link>
+            {user ? (
+              <>
+                <Link href="/cuenta" className={navLinkClass(isCuenta)}>
+                  Mi cuenta
+                </Link>
+                <button
+                  onClick={() => logoutAction()}
+                  className="flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-medium text-white/60 transition hover:text-white"
+                >
+                  <LogOut size={14} />
+                  Cerrar sesión
+                </button>
+              </>
+            ) : (
+              <Link
+                href={loginHref}
+                className={`flex items-center gap-1.5 ${navLinkClass(isIngresar)}`}
+              >
+                <LogIn size={14} />
+                Iniciar sesión
+              </Link>
+            )}
           </nav>
 
           <div className="relative hidden min-w-[180px] flex-1 lg:block">
@@ -156,6 +185,36 @@ export function TiendaNavbar({
                 <UserPlus size={14} />
                 Nintendo Switch Online
               </Link>
+              {user ? (
+                <>
+                  <Link
+                    href="/cuenta"
+                    onClick={() => setMobileOpen(false)}
+                    className={navLinkClass(isCuenta)}
+                  >
+                    Mi cuenta
+                  </Link>
+                  <button
+                    onClick={() => {
+                      setMobileOpen(false);
+                      logoutAction();
+                    }}
+                    className="flex items-center gap-1.5 rounded-xl px-4 py-2 text-left text-sm font-medium text-white/60 transition hover:text-white"
+                  >
+                    <LogOut size={14} />
+                    Cerrar sesión
+                  </button>
+                </>
+              ) : (
+                <Link
+                  href={loginHref}
+                  onClick={() => setMobileOpen(false)}
+                  className={`flex items-center gap-1.5 ${navLinkClass(isIngresar)}`}
+                >
+                  <LogIn size={14} />
+                  Iniciar sesión
+                </Link>
+              )}
             </nav>
 
             <div className="relative mt-6">
