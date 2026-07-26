@@ -36,7 +36,7 @@ export function TiendaNavbar({
   const loginHref = `/ingresar?redirect=${encodeURIComponent(pathname ?? "/")}`;
   const isMisCompras = pathname?.startsWith("/mis-compras");
   const isOnline = pathname?.startsWith("/online");
-  const isTienda = !isMisCompras && !isOnline;
+  const isTienda = !isMisCompras && !isOnline && !isCuenta && !isIngresar;
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const navLinkClass = (active: boolean) =>
