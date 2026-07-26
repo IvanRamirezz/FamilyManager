@@ -4,6 +4,8 @@ import { Analytics } from "@vercel/analytics/next";
 import Script from "next/script";
 
 import "./globals.css";
+import { getSession } from "@/lib/auth";
+import { SessionProvider } from "@/lib/session-context";
 
 const manrope = Manrope({
   subsets: ["latin"],
@@ -14,15 +16,17 @@ export const metadata: Metadata = {
   title: "NeoCodes — Tienda de códigos digitales",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const user = await getSession();
+
   return (
     <html lang="es">
       <body className={`${manrope.variable} antialiased`}>
-        {children}
+        <SessionProvider user={user}>{children}</SessionProvider>
         <Analytics />
         <Script id="clarity-script" strategy="afterInteractive">
           {`(function(c,l,a,r,i,t,y){
