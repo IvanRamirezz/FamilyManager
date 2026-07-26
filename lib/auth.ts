@@ -1,3 +1,6 @@
+import "server-only";
+
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { SignJWT, jwtVerify } from "jose";
 import bcrypt from "bcryptjs";
@@ -65,7 +68,7 @@ export type SessionUser = {
   name: string | null;
 };
 
-export async function getSession(): Promise<SessionUser | null> {
+export const getSession = cache(async (): Promise<SessionUser | null> => {
   const cookieStore = await cookies();
   const token = cookieStore.get(COOKIE_NAME)?.value;
   if (!token) return null;
@@ -81,15 +84,14 @@ export async function getSession(): Promise<SessionUser | null> {
 
   if (error || !data) return null;
   return data as SessionUser;
-}
+});
 
 // Prevents open-redirect: only relative, same-site paths are ever honored
 // for the `?redirect=` query param on /ingresar.
 export function isSafeRedirectPath(path: unknown): path is string {
   return (
     typeof path === "string" &&
-    path.startsWith("/") &&
-    !path.startsWith("//") &&
+    /^\/(?![/\\])/.test(path) &&
     !path.includes("://")
   );
 }

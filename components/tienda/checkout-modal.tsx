@@ -157,6 +157,13 @@ export function CheckoutModal({ items, onClose, onOrderPlaced }: CheckoutModalPr
 
     const userId = await getSessionUserId();
 
+    if (!userId) {
+      setPlacingOrder(false);
+      setScreen("auth");
+      setAuthError("Tu sesión expiró. Inicia sesión de nuevo para continuar.");
+      return;
+    }
+
     const nueva = await crearCompra(
       items.map((i) => ({
         juegoId: i.game.id,
