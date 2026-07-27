@@ -11,6 +11,7 @@ import {
   type ItemCompra,
 } from "@/lib/compras";
 import { TiendaNavbar } from "@/components/tienda/tienda-navbar";
+import { AccountSidebar } from "@/components/cuenta/account-sidebar";
 import { PurchaseSummaryList } from "@/components/tienda/purchase-summary-card";
 import { RedemptionWizardModal } from "@/components/canje/redemption-wizard-modal";
 import { formatPrice, type Currency } from "@/lib/currency";
@@ -99,24 +100,28 @@ export function MisComprasClient({ initialCompras }: { initialCompras: Compra[] 
         onCurrencyChange={setCurrency}
       />
 
-      <div className="mx-auto max-w-4xl px-6 py-10">
-        <h1 className="text-3xl font-bold">Mis compras</h1>
-        <p className="mt-2 text-white/50">Tus pedidos y códigos de descarga.</p>
+      <div className="mx-auto flex max-w-5xl flex-col gap-6 px-6 py-10 sm:flex-row">
+        <AccountSidebar />
 
-        {compras.length === 0 ? (
-          <p className="mt-16 text-center text-white/30">Todavía no tienes compras.</p>
-        ) : (
-          <div className="mt-8 space-y-8">
-            {compras.map((compra) => (
-              <OrderSection
-                key={compra.id}
-                compra={compra}
-                onUpdate={handleUpdate}
-                onCanjear={setWizardItem}
-              />
-            ))}
-          </div>
-        )}
+        <div className="min-w-0 flex-1">
+          <h1 className="text-3xl font-bold">Mis compras</h1>
+          <p className="mt-2 text-white/50">Tus pedidos y códigos de descarga.</p>
+
+          {compras.length === 0 ? (
+            <p className="mt-16 text-center text-white/30">Todavía no tienes compras.</p>
+          ) : (
+            <div className="mt-8 space-y-8">
+              {compras.map((compra) => (
+                <OrderSection
+                  key={compra.id}
+                  compra={compra}
+                  onUpdate={handleUpdate}
+                  onCanjear={setWizardItem}
+                />
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
       {wizardItem && (

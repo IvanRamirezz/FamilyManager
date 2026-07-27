@@ -58,9 +58,6 @@ export function TiendaNavbar({
             <Link href="/" className={navLinkClass(isTienda)}>
               Tienda
             </Link>
-            <Link href="/mis-compras" className={navLinkClass(isMisCompras)}>
-              Mis compras
-            </Link>
           </nav>
 
           <div className="relative hidden min-w-[180px] flex-1 lg:block">
@@ -164,13 +161,6 @@ export function TiendaNavbar({
                 className={navLinkClass(isTienda)}
               >
                 Tienda
-              </Link>
-              <Link
-                href="/mis-compras"
-                onClick={() => setMobileOpen(false)}
-                className={navLinkClass(isMisCompras)}
-              >
-                Mis compras
               </Link>
             </nav>
 
