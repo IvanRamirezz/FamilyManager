@@ -58,7 +58,8 @@ export function CuentaClient({ email, name, codigoAmigo }: CuentaClientProps) {
 
             <div className="space-y-2">
               <label className="text-sm text-white/60" htmlFor="codigoAmigo">
-                Código de amigo (Nintendo Switch)
+                Código de amigo (Nintendo Switch){" "}
+                <span className="text-white/30">— opcional</span>
               </label>
               <input
                 id="codigoAmigo"
@@ -70,6 +71,10 @@ export function CuentaClient({ email, name, codigoAmigo }: CuentaClientProps) {
                 title="Formato: SW-1234-5678-9012"
                 className="w-full rounded-2xl border border-white/10 bg-white/10 px-4 py-3 text-white placeholder:text-white/30 outline-none focus:border-white/30"
               />
+              <p className="text-xs text-white/40">
+                Solo si quieres compartirlo — lo usamos para torneos o eventos donde
+                necesitemos agregarte como amigo.
+              </p>
             </div>
 
             {state && "error" in state && (
