@@ -6,6 +6,7 @@ import Script from "next/script";
 import "./globals.css";
 import { getSession } from "@/lib/auth";
 import { SessionProvider } from "@/lib/session-context";
+import { CookieConsentBanner } from "@/components/cookie-consent-banner";
 
 const manrope = Manrope({
   subsets: ["latin"],
@@ -27,6 +28,7 @@ export default async function RootLayout({
     <html lang="es">
       <body className={`${manrope.variable} antialiased`}>
         <SessionProvider user={user}>{children}</SessionProvider>
+        <CookieConsentBanner />
         <Analytics />
         <Script id="clarity-script" strategy="afterInteractive">
           {`(function(c,l,a,r,i,t,y){
