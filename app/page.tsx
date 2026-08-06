@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { supabase } from "@/lib/supabase";
 import { TiendaNavbar } from "@/components/tienda/tienda-navbar";
@@ -8,6 +8,7 @@ import { HeroBanner } from "@/components/tienda/hero-banner";
 import { CategoryFilters } from "@/components/tienda/category-filters";
 import { SortSelect, type SortOrder } from "@/components/tienda/sort-select";
 import { GameGrid } from "@/components/tienda/game-grid";
+import { Pagination } from "@/components/tienda/pagination";
 import { CartDrawer, type CartItem } from "@/components/tienda/cart-drawer";
 import { CheckoutModal } from "@/components/tienda/checkout-modal";
 import { GameDetailModal } from "@/components/tienda/game-detail-modal";
@@ -15,12 +16,15 @@ import { OnlineSubscriptionCard } from "@/components/tienda/online-subscription-
 import type { Juego } from "@/components/tienda/types";
 import type { Currency } from "@/lib/currency";
 
+const PAGE_SIZE = 15;
+
 export default function TiendaPage() {
   const [games, setGames] = useState<Juego[]>([]);
   const [loading, setLoading] = useState(true);
   const [category, setCategory] = useState("Todos");
   const [search, setSearch] = useState("");
   const [sortOrder, setSortOrder] = useState<SortOrder>("none");
+  const [page, setPage] = useState(1);
   const [cart, setCart] = useState<Record<string, number>>({});
   const [addedId, setAddedId] = useState<string | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
@@ -28,6 +32,7 @@ export default function TiendaPage() {
   const [buyNowItem, setBuyNowItem] = useState<CartItem | null>(null);
   const [detailGame, setDetailGame] = useState<Juego | null>(null);
   const [currency, setCurrency] = useState<Currency>("MXN");
+  const catalogRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     supabase
@@ -55,6 +60,14 @@ export default function TiendaPage() {
       sortOrder === "asc" ? a.precio - b.precio : b.precio - a.precio
     );
   }, [games, category, search, sortOrder]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredGames.length / PAGE_SIZE));
+  const paginatedGames = filteredGames.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+  const changePage = (next: number) => {
+    setPage(next);
+    catalogRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   const featuredGame = games.find((g) => g.destacado) ?? games[0];
 
@@ -120,14 +133,21 @@ export default function TiendaPage() {
     <main className="min-h-screen bg-[#07060b] text-white">
       <TiendaNavbar
         search={search}
-        onSearchChange={setSearch}
+        onSearchChange={(value) => {
+          setSearch(value);
+          setPage(1);
+        }}
         cartCount={cartCount}
         onOpenCart={() => setCartOpen(true)}
         currency={currency}
         onCurrencyChange={setCurrency}
       />
 
-      <div className="mx-auto max-w-7xl px-6 py-8">
+      {/* Extra bottom padding so pagination controls always have room to
+          scroll clear of the fixed cookie-consent banner (components/cookie-consent-banner.tsx)
+          on short pages — otherwise the last row can render stuck behind it
+          with no further scroll available to reach it. */}
+      <div className="mx-auto max-w-7xl px-6 pt-8 pb-40 sm:pb-24">
         {featuredGame && (
           <div className="mb-10">
             <HeroBanner game={featuredGame} onAdd={addToCart} currency={currency} />
@@ -135,11 +155,23 @@ export default function TiendaPage() {
         )}
 
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-          <CategoryFilters active={category} onChange={setCategory} />
-          <SortSelect value={sortOrder} onChange={setSortOrder} />
+          <CategoryFilters
+            active={category}
+            onChange={(c) => {
+              setCategory(c);
+              setPage(1);
+            }}
+          />
+          <SortSelect
+            value={sortOrder}
+            onChange={(order) => {
+              setSortOrder(order);
+              setPage(1);
+            }}
+          />
         </div>
 
-        <div className="mb-4 flex items-center justify-between">
+        <div ref={catalogRef} className="mb-4 flex items-center justify-between">
           <h2 className="text-2xl font-bold">Catálogo completo</h2>
           <span className="text-sm text-white/40">
             {filteredGames.length} juego{filteredGames.length !== 1 ? "s" : ""}
@@ -149,18 +181,21 @@ export default function TiendaPage() {
         {loading ? (
           <p className="py-16 text-center text-white/30">Cargando catálogo…</p>
         ) : (
-          <GameGrid
-            games={filteredGames}
-            addedId={addedId}
-            onAdd={addToCart}
-            onViewDetail={setDetailGame}
-            currency={currency}
-            leadingItem={
-              category === "Todos" && !search.trim() ? (
-                <OnlineSubscriptionCard currency={currency} />
-              ) : undefined
-            }
-          />
+          <>
+            <GameGrid
+              games={paginatedGames}
+              addedId={addedId}
+              onAdd={addToCart}
+              onViewDetail={setDetailGame}
+              currency={currency}
+              leadingItem={
+                category === "Todos" && !search.trim() && page === 1 ? (
+                  <OnlineSubscriptionCard currency={currency} />
+                ) : undefined
+              }
+            />
+            <Pagination currentPage={page} totalPages={totalPages} onChange={changePage} />
+          </>
         )}
       </div>
 

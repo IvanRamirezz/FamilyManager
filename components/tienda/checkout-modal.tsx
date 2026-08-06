@@ -6,7 +6,6 @@ import {
   X,
   Building2,
   Store,
-  Wallet,
   Copy,
   Check,
   QrCode,
@@ -19,6 +18,7 @@ import type { CartItem } from "@/components/tienda/cart-drawer";
 import { PurchaseSummaryList } from "@/components/tienda/purchase-summary-card";
 import { RedemptionWizardModal } from "@/components/canje/redemption-wizard-modal";
 import { formatPrice } from "@/lib/currency";
+import { calcularComisionStripe } from "@/lib/stripe-fee";
 import { SUPPORT_WHATSAPP } from "@/lib/support";
 import { COUNTRY_CODES } from "@/lib/country-codes";
 import { useSessionUser } from "@/lib/session-context";
@@ -34,10 +34,13 @@ import {
 
 type Screen = "auth" | "resumen" | "pendiente" | "confirmado" | "rechazada";
 
+// Stripe temporarily hidden from checkout while it's still being tested/
+// approved for real charges — the rest of the integration (create-checkout-
+// session, webhook, fee calc) stays in place; just add the entry back below
+// to re-enable it.
 const METODOS: { id: MetodoPago; label: string; icon: typeof Building2 }[] = [
   { id: "transferencia", label: "Transferencia bancaria", icon: Building2 },
   { id: "oxxo", label: "Pago en efectivo en OXXO", icon: Store },
-  { id: "bbva", label: "Pago con BBVA", icon: Wallet },
 ];
 
 // Real business payment info. Not read from an env var since it's meant to
@@ -50,11 +53,6 @@ const DATOS_TRANSFERENCIA = {
 };
 const DATOS_OXXO = {
   referencia: "2242 1704 2049 9423",
-};
-const DATOS_BBVA = {
-  cuenta: "159 327 7280",
-  clabe: "012180015932772804",
-  titular: "Ivan Martin Ramirez Rodriguez",
 };
 
 interface CheckoutModalProps {
@@ -118,6 +116,10 @@ export function CheckoutModal({ items, onClose, onOrderPlaced }: CheckoutModalPr
   const puedeConfirmar = Boolean(metodo);
 
   const total = items.reduce((sum, i) => sum + i.game.precio * i.qty, 0);
+  // Only card payments carry Stripe's processing fee — transferencia/oxxo
+  // have no such cost, so their total stays exactly the subtotal.
+  const comisionStripe = metodo === "stripe" ? calcularComisionStripe(total) : 0;
+  const totalConComision = total + comisionStripe;
 
   const copy = (text: string, key: string) => {
     navigator.clipboard.writeText(text);
@@ -142,12 +144,12 @@ export function CheckoutModal({ items, onClose, onOrderPlaced }: CheckoutModalPr
     });
   }, [screen, compra]);
 
-  // TODO(real): this is where checkout would call a payment provider
-  // (Stripe/Conekta/etc.) or generate a real transfer/OXXO reference tied to
-  // the order, instead of just creating a "pendiente" row and notifying the
-  // admin manually over Telegram.
+  // transferencia/oxxo stay "manual": create a pendiente_confirmacion order
+  // and notify the admin, who confirms/rejects by hand in Telegram (see
+  // app/api/telegram-webhook/route.ts). stripe instead redirects to a
+  // Stripe-hosted Checkout page — see handleConfirmarPagoStripe below.
   const handleConfirmarPago = async () => {
-    if (!puedeConfirmar || !metodo) return;
+    if (!puedeConfirmar || !metodo || metodo === "stripe") return;
     setPlacingOrder(true);
 
     const contacto = { nombre: user?.name ?? "", telefono: user?.telefono ?? "" };
@@ -203,6 +205,47 @@ export function CheckoutModal({ items, onClose, onOrderPlaced }: CheckoutModalPr
         contactoTelefono: nueva.contactoTelefono,
       }),
     }).catch(() => {});
+  };
+
+  // Stripe Checkout is a hosted page — creates the order server-side (the
+  // API route also confirms the session before doing so) and redirects the
+  // whole browser there instead of staying inside this modal. Payment
+  // confirmation itself happens later via app/api/stripe-webhook/route.ts,
+  // never from this redirect.
+  const handleConfirmarPagoStripe = async () => {
+    setPlacingOrder(true);
+
+    const res = await fetch("/api/create-checkout-session", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        items: items.map((i) => ({
+          juegoId: i.game.id,
+          nombre: i.game.nombre,
+          imagenUrl: i.game.imagen_url,
+          colorInicio: i.game.color_inicio,
+          colorFin: i.game.color_fin,
+          plataforma: i.game.plataforma,
+          precio: i.game.precio,
+          qty: i.qty,
+        })),
+      }),
+    });
+    const data = await res.json();
+
+    if (!res.ok || !data.url) {
+      setPlacingOrder(false);
+      if (res.status === 401) {
+        setScreen("auth");
+        setAuthError("Tu sesión expiró. Inicia sesión de nuevo para continuar.");
+        return;
+      }
+      alert(data.error ?? "No se pudo iniciar el pago. Intenta de nuevo.");
+      return;
+    }
+
+    onOrderPlaced();
+    window.location.href = data.url;
   };
 
   return (
@@ -350,9 +393,25 @@ export function CheckoutModal({ items, onClose, onOrderPlaced }: CheckoutModalPr
               ))}
             </div>
 
-            <div className="mt-4 flex items-center justify-between border-t border-white/10 pt-4 text-sm">
-              <span className="text-white/60">Total</span>
-              <span className="text-lg font-semibold">{formatPrice(total, "MXN")}</span>
+            <div className="mt-4 space-y-1.5 border-t border-white/10 pt-4 text-sm">
+              {metodo === "stripe" && (
+                <>
+                  <div className="flex items-center justify-between text-white/60">
+                    <span>Subtotal</span>
+                    <span>{formatPrice(total, "MXN")}</span>
+                  </div>
+                  <div className="flex items-center justify-between text-white/60">
+                    <span>Comisión por pago con tarjeta</span>
+                    <span>{formatPrice(comisionStripe, "MXN")}</span>
+                  </div>
+                </>
+              )}
+              <div className="flex items-center justify-between">
+                <span className="text-white/60">Total</span>
+                <span className="text-lg font-semibold">
+                  {formatPrice(metodo === "stripe" ? totalConComision : total, "MXN")}
+                </span>
+              </div>
             </div>
 
             <p className="mt-6 mb-3 text-xs font-semibold uppercase tracking-wide text-white/40">
@@ -422,44 +481,23 @@ export function CheckoutModal({ items, onClose, onOrderPlaced }: CheckoutModalPr
               </div>
             )}
 
-            {metodo === "bbva" && (
-              <div className="mt-4 space-y-2 rounded-2xl border border-white/10 bg-white/5 p-4 text-sm">
-                <Row label="Titular" value={DATOS_BBVA.titular} />
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <p className="text-xs text-white/40">Cuenta BBVA</p>
-                    <p className="font-mono">{DATOS_BBVA.cuenta}</p>
-                  </div>
-                  <CopyButton
-                    copied={copiedKey === "bbva-cuenta"}
-                    onClick={() => copy(DATOS_BBVA.cuenta, "bbva-cuenta")}
-                    label="Copiar cuenta"
-                  />
-                </div>
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <p className="text-xs text-white/40">CLABE</p>
-                    <p className="font-mono">{DATOS_BBVA.clabe}</p>
-                  </div>
-                  <CopyButton
-                    copied={copiedKey === "bbva-clabe"}
-                    onClick={() => copy(DATOS_BBVA.clabe, "bbva-clabe")}
-                    label="Copiar CLABE"
-                  />
-                </div>
+            {metodo === "stripe" && (
+              <div className="mt-4 rounded-2xl border border-white/10 bg-white/5 p-4 text-center text-sm text-white/60">
+                Al continuar te llevaremos a la página segura de Stripe para pagar
+                con tarjeta de crédito o débito.
               </div>
             )}
 
-            <p className="mt-5 text-center text-xs text-white/30">
-              Por el momento no aceptamos tarjetas de crédito o débito.
-            </p>
-
             <button
-              onClick={handleConfirmarPago}
+              onClick={metodo === "stripe" ? handleConfirmarPagoStripe : handleConfirmarPago}
               disabled={!puedeConfirmar || placingOrder}
               className="mt-4 w-full rounded-2xl bg-gradient-to-r from-violet-500 to-fuchsia-500 py-3.5 text-sm font-semibold transition hover:opacity-90 disabled:opacity-40"
             >
-              {placingOrder ? "Creando tu orden…" : "Continuar con la compra"}
+              {placingOrder
+                ? "Un momento…"
+                : metodo === "stripe"
+                  ? "Ir a pagar con Stripe"
+                  : "Continuar con la compra"}
             </button>
           </>
         )}

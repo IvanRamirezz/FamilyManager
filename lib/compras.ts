@@ -13,7 +13,7 @@
 
 import { supabase } from "@/lib/supabase";
 
-export type MetodoPago = "transferencia" | "oxxo" | "bbva";
+export type MetodoPago = "transferencia" | "oxxo" | "stripe";
 export type EstadoCompra = "pendiente_confirmacion" | "pagada" | "rechazada";
 
 export type ItemCompra = {
@@ -66,6 +66,10 @@ function getMisCompraIds(): string[] {
 }
 
 function addMisCompraId(id: string) {
+  // crearCompra() now also runs server-side (app/api/create-checkout-session),
+  // where localStorage doesn't exist — this list is only ever read back by
+  // the legacy getMisCompras() lookup, so it's safe to skip there.
+  if (typeof window === "undefined") return;
   localStorage.setItem(MIS_COMPRAS_KEY, JSON.stringify([id, ...getMisCompraIds()]));
 }
 
@@ -212,6 +216,22 @@ export async function getComprasByUserId(userId: string): Promise<Compra[]> {
     return [];
   }
   return (data as CompraRow[]).map(mapCompraRow);
+}
+
+// Records the Stripe Checkout Session tied to an order right after it's
+// created, so app/api/stripe-webhook/route.ts can be traced back to this
+// row (the webhook itself locates the order via the session's
+// metadata.compraId, not this column — this is bookkeeping/debugging only).
+export async function attachStripeSession(
+  compraId: string,
+  stripeSessionId: string
+): Promise<void> {
+  const { error } = await supabase
+    .from("compras")
+    .update({ stripe_session_id: stripeSessionId })
+    .eq("id", compraId);
+
+  if (error) console.error(error);
 }
 
 // Live status updates for a single order — powers both the checkout
