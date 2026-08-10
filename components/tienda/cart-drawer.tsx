@@ -128,10 +128,6 @@ export function CartDrawer({
             >
               Ir a pagar
             </button>
-
-            <p className="mt-2 text-center text-xs text-white/30">
-              Prototipo — no se procesan pagos reales todavía.
-            </p>
           </div>
         )}
       </div>
