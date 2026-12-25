@@ -23,6 +23,14 @@ import {
 
 import { supabase } from "@/lib/supabase";
 import { normalizeEmail } from "@/lib/email-generator";
+import { CreateGroupModal, nextGroupName } from "@/components/dashboard/create-group-modal";
+import { PropietarioToggle } from "@/components/dashboard/propietario-toggle";
+import {
+  calcularGanancia,
+  formatMXN,
+  COSTO_SUSCRIPCION_DEFAULT,
+  type Propietario,
+} from "@/lib/ganancias";
 
 // ── Constants ────────────────────────────────────
 
@@ -40,6 +48,31 @@ type Grupo = {
   fecha_inicio: string;
   fecha_fin: string;
   miembros: number;
+  propietario: Propietario;
+  costo_suscripcion: number;
+  // Embedded from miembros_grupo; only `monto` is selected.
+  miembros_grupo?: { monto: number | null }[];
+};
+
+function totalPagado(g: Grupo): number {
+  return (g.miembros_grupo ?? []).reduce((acc, m) => acc + Number(m.monto ?? 0), 0);
+}
+
+const OWNER_STYLE: Record<Propietario, { card: string; icon: string; iconColor: string; badge: string; label: string }> = {
+  admin: {
+    card: "border-white/5 bg-white/5",
+    icon: "bg-[#134B5F]",
+    iconColor: "text-[#A8DADC]",
+    badge: "bg-[#134B5F] text-[#A8DADC]",
+    label: "Admin",
+  },
+  nancy: {
+    card: "border-fuchsia-500/25 bg-fuchsia-500/[0.07]",
+    icon: "bg-fuchsia-600/30",
+    iconColor: "text-fuchsia-300",
+    badge: "bg-fuchsia-500/20 text-fuchsia-300",
+    label: "Nancy",
+  },
 };
 
 // ── Helpers ──────────────────────────────────────
@@ -66,6 +99,8 @@ function EditGroupModal({
   const [showPass, setShowPass] = useState(false);
   const [date, setDate] = useState(group.fecha_inicio.split("T")[0]);
   const [miembros, setMiembros] = useState(group.miembros);
+  const [propietario, setPropietario] = useState<Propietario>(group.propietario ?? "admin");
+  const [costo, setCosto] = useState(String(group.costo_suscripcion ?? COSTO_SUSCRIPCION_DEFAULT));
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
 
@@ -76,7 +111,12 @@ function EditGroupModal({
   };
 
   const handleSave = async () => {
+    const costoNum = Number(costo);
     if (!date || !correo || !password) return;
+    if (costo.trim() === "" || !Number.isFinite(costoNum) || costoNum < 0) {
+      alert("El costo de la suscripción no es válido.");
+      return;
+    }
     setLoading(true);
 
     const fechaInicio = new Date(date);
@@ -92,6 +132,8 @@ function EditGroupModal({
         fecha_inicio: fechaInicio.toISOString(),
         fecha_fin: fechaFin.toISOString(),
         miembros,
+        propietario,
+        costo_suscripcion: costoNum,
       })
       .eq("id", group.id);
 
@@ -102,7 +144,7 @@ function EditGroupModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-md rounded-3xl border border-white/10 bg-[#071E26] p-6">
+      <div className="max-h-full w-full max-w-md overflow-y-auto rounded-3xl border border-white/10 bg-[#071E26] p-6">
         <div className="mb-5 flex items-center justify-between">
           <h2 className="text-xl font-semibold">{group.nombre}</h2>
           <button onClick={onClose} className="rounded-xl bg-white/10 p-2 transition hover:bg-white/20">
@@ -111,6 +153,29 @@ function EditGroupModal({
         </div>
 
         <div className="space-y-3">
+          {/* Propietario */}
+          <div>
+            <label className="mb-1 block text-xs text-white/40">¿De quién es el grupo?</label>
+            <PropietarioToggle value={propietario} onChange={setPropietario} />
+          </div>
+
+          {/* Costo suscripción */}
+          <div>
+            <label className="mb-1 block text-xs text-white/40">Costo total de la suscripción (MXN)</label>
+            <div className="flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
+              <span className="text-sm text-white/40">$</span>
+              <input
+                type="number"
+                inputMode="decimal"
+                min={0}
+                step="0.01"
+                value={costo}
+                onChange={(e) => setCosto(e.target.value)}
+                className="flex-1 bg-transparent text-base text-white outline-none sm:text-sm"
+              />
+            </div>
+          </div>
+
           {/* Correo */}
           <div>
             <label className="mb-1 block text-xs text-white/40">Correo</label>
@@ -217,19 +282,34 @@ const MEMBER_COLORS = [
 type Miembro = {
   id: string;
   usuario_nintendo: string;
+  monto: number;
 };
 
 function MemberCard({
   member,
   index,
   onRemove,
+  onMontoChange,
 }: {
   member: Miembro;
   index: number;
   onRemove: (id: string) => void;
+  onMontoChange: (id: string, monto: number) => Promise<void>;
 }) {
   const letter = (member.usuario_nintendo[0] ?? "?").toUpperCase();
   const color = MEMBER_COLORS[index % MEMBER_COLORS.length];
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(String(member.monto));
+
+  const save = async () => {
+    const n = Number(value);
+    setEditing(false);
+    if (value.trim() === "" || !Number.isFinite(n) || n < 0 || n === member.monto) {
+      setValue(String(member.monto));
+      return;
+    }
+    await onMontoChange(member.id, n);
+  };
 
   return (
     <div className="group relative flex flex-col items-center rounded-2xl border border-white/5 bg-white/5 p-4 pb-3 text-center">
@@ -238,7 +318,33 @@ function MemberCard({
       </div>
 
       <p className="text-sm font-semibold leading-tight">{member.usuario_nintendo}</p>
-      <p className="mt-0.5 text-xs text-white/40">Miembro del grupo</p>
+      {editing ? (
+        <input
+          autoFocus
+          type="number"
+          inputMode="decimal"
+          min={0}
+          step="0.01"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          onBlur={save}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.currentTarget.blur();
+            if (e.key === "Escape") { setValue(String(member.monto)); setEditing(false); }
+          }}
+          className="mt-1.5 w-24 rounded-lg border border-white/20 bg-white/10 px-2 py-1 text-center text-base text-white outline-none sm:text-sm"
+        />
+      ) : (
+        <button
+          onClick={() => { setValue(String(member.monto)); setEditing(true); }}
+          title="Editar lo que pagó"
+          className={`mt-1.5 rounded-lg px-2 py-1 text-sm transition hover:bg-white/10 ${
+            member.monto > 0 ? "text-emerald-400" : "text-white/40"
+          }`}
+        >
+          {member.monto > 0 ? formatMXN(member.monto) : "Agregar pago"}
+        </button>
+      )}
 
       <button
         onClick={() => onRemove(member.id)}
@@ -280,6 +386,7 @@ function MembersModal({
   const [members, setMembers] = useState<Miembro[]>([]);
   const [showAdd, setShowAdd] = useState(false);
   const [username, setUsername] = useState("");
+  const [monto, setMonto] = useState("");
   const [loading, setLoading] = useState(false);
 
   // Screenshot import state
@@ -306,6 +413,7 @@ function MembersModal({
       const mapped: Miembro[] = (data as Record<string, unknown>[]).map((m) => ({
         id: m.id as string,
         usuario_nintendo: (m.usuario_nintendo as string) || (m.nombre as string) || "Sin nombre",
+        monto: Number(m.monto ?? 0),
       }));
       setMembers(mapped);
     }
@@ -314,10 +422,12 @@ function MembersModal({
   const addMember = async (u = username) => {
     if (!u.trim() || members.length >= SLOTS) return;
     setLoading(true);
+    const montoNum = Number(monto);
     const { error } = await supabase.from("miembros_grupo").insert({
       grupo_id: group.id,
       nombre: u.trim(),           // satisfies NOT NULL constraint
       usuario_nintendo: u.trim(),
+      monto: Number.isFinite(montoNum) && montoNum > 0 ? montoNum : 0,
     });
     if (!error) {
       await supabase.from("grupos").update({ miembros: members.length + 1 }).eq("id", group.id);
@@ -325,8 +435,16 @@ function MembersModal({
     setLoading(false);
     if (error) { console.error(error); return; }
     setUsername("");
+    setMonto("");
     setShowAdd(false);
     fetchMembers();
+    onUpdated();
+  };
+
+  const updateMonto = async (id: string, nuevo: number) => {
+    const { error } = await supabase.from("miembros_grupo").update({ monto: nuevo }).eq("id", id);
+    if (error) { console.error(error); alert("No se pudo guardar el pago."); return; }
+    setMembers((prev) => prev.map((m) => (m.id === id ? { ...m, monto: nuevo } : m)));
     onUpdated();
   };
 
@@ -535,6 +653,7 @@ function MembersModal({
                   member={member}
                   index={i}
                   onRemove={removeMember}
+                  onMontoChange={updateMonto}
                 />
               );
             }
@@ -557,8 +676,22 @@ function MembersModal({
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") addMember(); if (e.key === "Escape") setShowAdd(false); }}
-              className="flex-1 bg-transparent text-sm text-white placeholder:text-white/30 outline-none"
+              className="min-w-0 flex-1 bg-transparent text-base text-white placeholder:text-white/30 outline-none sm:text-sm"
             />
+            <div className="flex w-24 shrink-0 items-center gap-1 rounded-lg bg-white/10 px-2">
+              <span className="text-xs text-white/40">$</span>
+              <input
+                type="number"
+                inputMode="decimal"
+                min={0}
+                step="0.01"
+                placeholder="Pagó"
+                value={monto}
+                onChange={(e) => setMonto(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter") addMember(); }}
+                className="w-full bg-transparent py-1.5 text-base text-white placeholder:text-white/30 outline-none sm:text-sm"
+              />
+            </div>
             <button onClick={() => setShowAdd(false)} className="rounded-lg px-2 text-white/40 transition hover:text-white">
               <X size={16} />
             </button>
@@ -571,6 +704,34 @@ function MembersModal({
             </button>
           </div>
         )}
+
+        {(() => {
+          const pagado = members.reduce((acc, m) => acc + m.monto, 0);
+          const costo = Number(group.costo_suscripcion ?? COSTO_SUSCRIPCION_DEFAULT);
+          const { ganancia, gananciaNancy } = calcularGanancia(pagado, costo, group.propietario ?? "admin");
+          return (
+            <div className="mb-3 space-y-1.5 rounded-2xl border border-white/10 bg-white/5 p-4 text-sm">
+              <div className="flex justify-between text-white/60">
+                <span>Pagado por miembros</span>
+                <span>{formatMXN(pagado)}</span>
+              </div>
+              <div className="flex justify-between text-white/60">
+                <span>Costo suscripción</span>
+                <span>− {formatMXN(costo)}</span>
+              </div>
+              <div className="flex justify-between border-t border-white/10 pt-1.5 font-medium">
+                <span>Ganancia</span>
+                <span className={ganancia >= 0 ? "text-emerald-400" : "text-red-400"}>{formatMXN(ganancia)}</span>
+              </div>
+              {gananciaNancy !== null && (
+                <div className="flex justify-between font-semibold text-fuchsia-300">
+                  <span>Ganancia Nancy (÷ 2)</span>
+                  <span>{formatMXN(gananciaNancy)}</span>
+                </div>
+              )}
+            </div>
+          );
+        })()}
 
         <button onClick={onClose} className="w-full rounded-2xl border border-white/10 bg-white/5 py-3 text-sm transition hover:bg-white/10">
           Cerrar
@@ -593,6 +754,7 @@ export function GroupsTable() {
     useState<Grupo | null>(null);
   const [editGroup, setEditGroup] =
     useState<Grupo | null>(null);
+  const [creating, setCreating] = useState(false);
 
   useEffect(() => {
     fetchGroups();
@@ -601,7 +763,7 @@ export function GroupsTable() {
   const fetchGroups = async () => {
     const { data, error } = await supabase
       .from("grupos")
-      .select("*")
+      .select("*, miembros_grupo(monto)")
       .order("created_at", { ascending: false });
 
     if (error) {
@@ -687,10 +849,32 @@ export function GroupsTable() {
         />
       )}
 
-{/* Page header */}
-      <div className="mb-8">
-        <h1 className="text-4xl font-bold">Grupos</h1>
-        <p className="mt-2 text-white/60">Todos los grupos registrados.</p>
+      {creating && (
+        <CreateGroupModal
+          defaultNombre={nextGroupName(groups.map((g) => g.nombre))}
+          onClose={() => setCreating(false)}
+          onCreated={() => {
+            setCreating(false);
+            setSearch("");
+            setPage(1);
+            fetchGroups();
+          }}
+        />
+      )}
+
+      {/* Page header */}
+      <div className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-3xl font-bold sm:text-4xl">Grupos</h1>
+          <p className="mt-2 text-white/60">Todos los grupos registrados.</p>
+        </div>
+        <button
+          onClick={() => setCreating(true)}
+          className="flex items-center justify-center gap-2 rounded-2xl bg-[#2B6C84] px-5 py-3 text-sm font-medium transition hover:bg-[#34819d]"
+        >
+          <Plus size={16} />
+          Agregar grupo
+        </button>
       </div>
 
       {/* Search bar */}
@@ -722,18 +906,25 @@ export function GroupsTable() {
           const pct = Math.round(
             (miembros / SLOTS) * 100
           );
+          const owner = OWNER_STYLE[group.propietario ?? "admin"];
+          const pagado = totalPagado(group);
+          const { ganancia, gananciaNancy } = calcularGanancia(
+            pagado,
+            Number(group.costo_suscripcion ?? COSTO_SUSCRIPCION_DEFAULT),
+            group.propietario ?? "admin"
+          );
+          const gananciaMostrada = gananciaNancy ?? ganancia;
 
           return (
             <div
               key={group.id}
-              className="
+              className={`
                 flex
                 flex-col
                 gap-4
                 rounded-3xl
                 border
-                border-white/5
-                bg-white/5
+                ${owner.card}
                 px-4
                 py-4
                 sm:flex-row
@@ -741,21 +932,26 @@ export function GroupsTable() {
                 sm:gap-6
                 sm:px-6
                 sm:py-5
-              "
+              `}
             >
               {/* Group icon + name + email + dates */}
               <div className="flex items-center gap-4 sm:w-56 sm:shrink-0">
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#134B5F]">
+                <div className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl ${owner.icon}`}>
                   <Users
                     size={24}
-                    className="text-[#A8DADC]"
+                    className={owner.iconColor}
                   />
                 </div>
 
                 <div className="min-w-0">
-                  <h3 className="truncate text-lg font-semibold">
-                    {group.nombre}
-                  </h3>
+                  <div className="flex items-center gap-2">
+                    <h3 className="truncate text-lg font-semibold">
+                      {group.nombre}
+                    </h3>
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${owner.badge}`}>
+                      {owner.label}
+                    </span>
+                  </div>
 
                   <p className="mt-0.5 truncate text-sm text-white/50">
                     {group.correo}
@@ -795,6 +991,25 @@ export function GroupsTable() {
 
                 <p className="mt-1 text-xs text-white/40">
                   {pct}% ocupado
+                </p>
+              </div>
+
+              {/* Ganancia */}
+              <div className="sm:w-40 sm:shrink-0">
+                <p className="text-xs text-white/40">
+                  {gananciaNancy !== null ? "Ganancia Nancy" : "Ganancia"}
+                </p>
+                <p
+                  className={`text-lg font-semibold ${
+                    gananciaMostrada >= 0
+                      ? gananciaNancy !== null ? "text-fuchsia-300" : "text-emerald-400"
+                      : "text-red-400"
+                  }`}
+                >
+                  {formatMXN(gananciaMostrada)}
+                </p>
+                <p className="text-xs text-white/30">
+                  Pagado {formatMXN(pagado)}
                 </p>
               </div>
 
