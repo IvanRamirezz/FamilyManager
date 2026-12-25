@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { Sidebar } from "@/components/layout/sidebar";
 import { StatsCards } from "@/components/dashboard/stats-cards";
-import { CreateGroupModal } from "@/components/dashboard/create-group-modal";
 import { ExpiringGroups } from "@/components/dashboard/expiring-groups";
 import { GroupsTable } from "@/components/dashboard/groups-table";
 import { CodigosCard } from "@/components/dashboard/codigos-card";
@@ -62,8 +61,8 @@ export default function DashboardPage() {
       <section className="flex-1 p-4 sm:p-8">
         {activeView === "Dashboard" && (
           <>
-            <div className="mb-8">
-              <h1 className="text-4xl font-bold">
+            <div className="mb-6 sm:mb-8">
+              <h1 className="text-3xl font-bold sm:text-4xl">
                 Dashboard
               </h1>
 
@@ -74,22 +73,19 @@ export default function DashboardPage() {
 
             <StatsCards />
 
-            <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
-              <div className="lg:col-span-2">
-                <CreateGroupModal />
+            <div className="mt-6 grid grid-cols-1 items-start gap-6 xl:grid-cols-3">
+              <div className="min-w-0 xl:col-span-2">
+                <ExpiringGroups
+                  onNavigate={(v) =>
+                    setActiveView(v as View)
+                  }
+                />
               </div>
-              <div className="flex flex-col gap-4">
+
+              <div className="flex min-w-0 flex-col gap-6">
                 <FormLinkCard />
                 <CodigosCard />
               </div>
-            </div>
-
-            <div className="mt-6">
-              <ExpiringGroups
-                onNavigate={(v) =>
-                  setActiveView(v as View)
-                }
-              />
             </div>
           </>
         )}
